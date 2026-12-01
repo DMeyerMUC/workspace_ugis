@@ -1,0 +1,66 @@
+
+
+typedef struct {
+		unsigned char FBFOut;				 					// fuer Schalter Erkennung
+		uint8_t FBFOutProcess;					// Status FBF -> BMZ
+		uint8_t FBFInProcess;					  // Status BMZ -> FBF
+		unsigned char FBFOutElement; 					 
+		unsigned char FBFOutState; 	  				// FBF Command
+		unsigned char FBFInElement;	 
+		unsigned char FBFInState;		 					// FBF Status
+	} sFBF_t;
+
+
+extern void InitFBFData();								// FBF Daten Initialisieren
+
+*	extern void FBFTast2Arr(unsigned char OutElement, unsigned char OutState); 	
+	Taste wird in das ArrFBFData Array eingetragen  (FBF Hardware)
+	ArrFBFData[i].FBFOutProcess = BMZ_Local und BMZ_Red
+
+* extern void SetFBFCmd(char* szFBF);				// Taste ueber Redbus erhalten   Nur SM4 ==> redbus.c via SetFBFData
+	Taste aus REDBUS wird in das ArrFBFData Array eingetragen
+	ArrFBFData[i].FBFOutProcess = BMZ_Local 
+
+* extern int NewFBFCmd2BMZ(char* szFBF);		// Send FBFCmd to BMZ   via REDBUS	(FBF on SM3 / FAT)
+	Prozedur wird im RedBus Teil bearbeitet
+	ArrFBFData Array wird nach CMD durchsucht und abgearbeitet 
+	ArrFBFData[i].FBFOutProcess == BMZ_Red
+	FBFOutProcess = nicht BMZ_Red   Als bearbeitet Markiert
+
+*	extern int NewFBF4BMZ(uint8_t* OutElement, uint8_t* OutState);	//  Taste an BMZ uebermitteln   
+	Prozedur wird im BMZ Interface Teil der jeweiligen Anpassung aufgerufen 
+	In der Anpassung wird diese Taste an die BMZ gesendet
+	ArrFBFData Array wird nach CMD durchsucht und abgearbeitet 
+	ArrFBFData[i].FBFOutProcess == BMZ_Local
+	FBFOutProcess = nicht BMZ_Local   Als bearbeitet Markiert
+	
+*	extern void FBFLed2Arr(unsigned char InElement, unsigned char InState); 	  
+	LED wird in das ArrFBFData Array eingetragen (BMZ Interface)
+	ArrFBFData[i].FBFInProcess = BMZ_Local und BMZ_Red
+
+*	extern void SetFBFStatus(char* szFBF);		
+	REDBUS sendet FBF LED Zustand 
+	LED wird in das ArrFBFData Array eingetragen
+	ArrFBFData[i].FBFInProcess = BMZ_Local
+	
+*	extern int NewFBFStat2FBF(char* szFBF);	  // Send FBFStatus to FBF  via REDBUS
+	REDBUS sendet FBF LED Zustand 
+	FBFInProcess = nicht BMZ_Red   Als bearbeitet Markiert
+
+
+===============================================================================================
+DEBUG Beispiel 
+DBG4020 SetSummer Status >00H<
+DBG3801 idx = 0 FBFTaste2Arr   : Akustik     >ON<				FBF Taste Akustik gedrückt Array wird gefüllt
+DBG3806 idx = 0 NewFBF4BMZ     : Akustik     >ON<				Gerät liest Taste aus und sendet an die angeschlossene BMZ (Interface)
+20:54:30.248  Sirene >AB<
+DBG3821 idx = 0 NewFBFRed2BMZ  : Akustik     >ON<				Gerät liest Taste aus und sendet die Taste in den REDBUS 
+
+DBG3901 idx = 0 FBFLed2Arr     : LED Brandfall    >Ein<		BMZ sendet Brandfall LED einschalten (Interface)
+DBG5561 ProcessDisp DispCmd>08H<
+DBG5560 ProcessSummer Summer >aus<
+DBG4020 SetSummer Status >00H<
+DBG3826 idx = 0 NewStat4FBF    : LED Brandfall    >Ein<		Gerät liest LED aus und setzt die angeschlossene LED
+DBG3828 idx = 0 NewFBFStat2RED : LED Brandfall    >Ein<		Gerät liest LED aus und sendet sie im REDBUS
+
+

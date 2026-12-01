@@ -1,0 +1,622 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<MicomToolCommonProjectFile Version="1.00">
+  <CreatorType Name="e2studio" Version=""/>
+  <Placeholders>
+    <PlaceholderPrefix>${</PlaceholderPrefix>
+    <PlaceholderPostfix>}</PlaceholderPostfix>
+  </Placeholders>
+  <Project Name="FAT6" Type="Application">
+    <Files>
+      <Category Name="r_bsp">
+        <Path>r_bsp\platform.h</Path>
+        <Path>r_bsp\readme.txt</Path>
+        <Category Name="board">
+          <Category Name="rskrx63n">
+            <Path>r_bsp\board\rskrx63n\dbsct.c</Path>
+            <Path>r_bsp\board\rskrx63n\hwsetup.c</Path>
+            <Path>r_bsp\board\rskrx63n\hwsetup.h</Path>
+            <Path>r_bsp\board\rskrx63n\lowlvl.c</Path>
+            <Path>r_bsp\board\rskrx63n\lowsrc.c</Path>
+            <Path>r_bsp\board\rskrx63n\lowsrc.h</Path>
+            <Path>r_bsp\board\rskrx63n\r_bsp.h</Path>
+            <Path>r_bsp\board\rskrx63n\r_bsp_config_reference.h</Path>
+            <Path>r_bsp\board\rskrx63n\resetprg.c</Path>
+            <Path>r_bsp\board\rskrx63n\rskrx63n.h</Path>
+            <Path>r_bsp\board\rskrx63n\sbrk.c</Path>
+            <Path>r_bsp\board\rskrx63n\vecttbl.c</Path>
+            <Path>r_bsp\board\rskrx63n\vecttbl.h</Path>
+          </Category>
+          <Category Name="user">
+            <Path>r_bsp\board\user\r_bsp.h</Path>
+          </Category>
+        </Category>
+        <Category Name="doc">
+          <Path>r_bsp\doc\r01an1685ej0391-rx.pdf</Path>
+        </Category>
+        <Category Name="mcu">
+          <Category Name="all">
+            <Path>r_bsp\mcu\all\r_bsp_common.c</Path>
+            <Path>r_bsp\mcu\all\r_bsp_common.h</Path>
+            <Path>r_bsp\mcu\all\r_typedefs.h</Path>
+          </Category>
+          <Category Name="rx63n">
+            <Path>r_bsp\mcu\rx63n\cpu.c</Path>
+            <Path>r_bsp\mcu\rx63n\cpu.h</Path>
+            <Path>r_bsp\mcu\rx63n\locking.c</Path>
+            <Path>r_bsp\mcu\rx63n\locking.h</Path>
+            <Path>r_bsp\mcu\rx63n\mcu_clocks.c</Path>
+            <Path>r_bsp\mcu\rx63n\mcu_info.h</Path>
+            <Path>r_bsp\mcu\rx63n\mcu_init.c</Path>
+            <Path>r_bsp\mcu\rx63n\mcu_init.h</Path>
+            <Path>r_bsp\mcu\rx63n\mcu_interrupts.c</Path>
+            <Path>r_bsp\mcu\rx63n\mcu_interrupts.h</Path>
+            <Path>r_bsp\mcu\rx63n\mcu_locks.c</Path>
+            <Path>r_bsp\mcu\rx63n\mcu_locks.h</Path>
+            <Category Name="register_access">
+              <Path>r_bsp\mcu\rx63n\register_access\iodefine.h</Path>
+            </Category>
+          </Category>
+        </Category>
+      </Category>
+      <Category Name="r_byteq">
+        <Path>r_byteq\r_byteq_if.h</Path>
+        <Path>r_byteq\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_byteq\doc\r01an1683ej0170-rx.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_byteq\ref\r_byteq_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_byteq\src\r_byteq.c</Path>
+          <Path>r_byteq\src\r_byteq_private.h</Path>
+        </Category>
+      </Category>
+      <Category Name="r_can_rx">
+        <Path>r_can_rx\config_r_can_rapi.h</Path>
+        <Path>r_can_rx\r_can_api.c</Path>
+        <Path>r_can_rx\r_can_api.h</Path>
+        <Category Name="doc">
+          <Path>r_can_rx\doc\r01an0339eu0205-rx.pdf</Path>
+        </Category>
+      </Category>
+      <Category Name="r_cmt_rx">
+        <Path>r_cmt_rx\r_cmt_rx_if.h</Path>
+        <Path>r_cmt_rx\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_cmt_rx\doc\r01an1856ej0330-rx.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_cmt_rx\ref\r_cmt_rx_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_cmt_rx\src\r_cmt_rx.c</Path>
+        </Category>
+      </Category>
+      <Category Name="r_config">
+        <Path>r_config\r_bsp_config.h</Path>
+        <Path>r_config\r_bsp_config_readme.txt</Path>
+        <Path>r_config\r_byteq_config.h</Path>
+        <Path>r_config\r_cmt_rx_config.h</Path>
+        <Path>r_config\r_flash_rx_config.h</Path>
+        <Path>r_config\r_gpio_rx_config.h</Path>
+        <Path>r_config\r_iwdt_rx_config.h</Path>
+        <Path>r_config\r_lvd_rx_config.h</Path>
+        <Path>r_config\r_mpc_rx_config.h</Path>
+        <Path>r_config\r_rtc_rx_config.h</Path>
+        <Path>r_config\r_s12ad_rx_config.h</Path>
+        <Path>r_config\r_sci_rx_config.h</Path>
+      </Category>
+      <Category Name="r_flash_rx">
+        <Path>r_flash_rx\r_flash_rx_if.h</Path>
+        <Path>r_flash_rx\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_flash_rx\doc\r01an2184eu0340-rx.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_flash_rx\ref\r_flash_rx_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_flash_rx\src\r_flash_fcu.c</Path>
+          <Path>r_flash_rx\src\r_flash_fcu.h</Path>
+          <Path>r_flash_rx\src\r_flash_group.c</Path>
+          <Path>r_flash_rx\src\r_flash_group.h</Path>
+          <Path>r_flash_rx\src\r_flash_rx.c</Path>
+          <Path>r_flash_rx\src\r_flash_rx.h</Path>
+          <Path>r_flash_rx\src\r_flash_targets.h</Path>
+          <Category Name="flash_type_1">
+            <Path>r_flash_rx\src\flash_type_1\r_codeflash.c</Path>
+            <Path>r_flash_rx\src\flash_type_1\r_codeflash.h</Path>
+            <Path>r_flash_rx\src\flash_type_1\r_codeflash_extra.c</Path>
+            <Path>r_flash_rx\src\flash_type_1\r_codeflash_extra.h</Path>
+            <Path>r_flash_rx\src\flash_type_1\r_dataflash.c</Path>
+            <Path>r_flash_rx\src\flash_type_1\r_dataflash.h</Path>
+            <Path>r_flash_rx\src\flash_type_1\r_flash_common.h</Path>
+            <Path>r_flash_rx\src\flash_type_1\r_flash_type1.c</Path>
+            <Path>r_flash_rx\src\flash_type_1\r_flash_type1_if.h</Path>
+            <Path>r_flash_rx\src\flash_type_1\r_flash_utils.c</Path>
+          </Category>
+          <Category Name="flash_type_2">
+            <Path>r_flash_rx\src\flash_type_2\r_flash_type2.c</Path>
+            <Path>r_flash_rx\src\flash_type_2\r_flash_type2_if.h</Path>
+          </Category>
+          <Category Name="flash_type_3">
+            <Path>r_flash_rx\src\flash_type_3\r_flash_type3.c</Path>
+            <Path>r_flash_rx\src\flash_type_3\r_flash_type3_if.h</Path>
+          </Category>
+          <Category Name="flash_type_4">
+            <Path>r_flash_rx\src\flash_type_4\r_flash_type4.c</Path>
+            <Path>r_flash_rx\src\flash_type_4\r_flash_type4_if.h</Path>
+          </Category>
+          <Category Name="targets">
+            <Category Name="rx63n">
+              <Path>r_flash_rx\src\targets\rx63n\r_flash_rx63n.h</Path>
+              <Path>r_flash_rx\src\targets\rx63n\r_mcu_config_reference.h</Path>
+            </Category>
+          </Category>
+        </Category>
+      </Category>
+      <Category Name="r_gpio_rx">
+        <Path>r_gpio_rx\r_gpio_rx_if.h</Path>
+        <Path>r_gpio_rx\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_gpio_rx\doc\r01an1721ej0240-rx.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_gpio_rx\ref\r_gpio_rx_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_gpio_rx\src\r_gpio_rx.c</Path>
+          <Category Name="targets">
+            <Category Name="rx63n">
+              <Path>r_gpio_rx\src\targets\rx63n\r_gpio_rx63n.c</Path>
+              <Path>r_gpio_rx\src\targets\rx63n\r_gpio_rx63n.h</Path>
+            </Category>
+          </Category>
+        </Category>
+      </Category>
+      <Category Name="r_iwdt_rx">
+        <Path>r_iwdt_rx\r_iwdt_rx_if.h</Path>
+        <Path>r_iwdt_rx\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_iwdt_rx\doc\r01an1820ej0190-rx.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_iwdt_rx\ref\r_iwdt_rx_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_iwdt_rx\src\r_iwdt_rx.c</Path>
+        </Category>
+      </Category>
+      <Category Name="r_lvd_rx">
+        <Path>r_lvd_rx\r_lvd_rx_if.h</Path>
+        <Path>r_lvd_rx\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_lvd_rx\doc\r01an3152ej0240-rx.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_lvd_rx\ref\r_lvd_rx_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_lvd_rx\src\r_lvd_rx.c</Path>
+          <Path>r_lvd_rx\src\r_lvd_rx_hw.c</Path>
+          <Path>r_lvd_rx\src\r_lvd_rx_private.h</Path>
+          <Path>r_lvd_rx\src\r_lvd_rx_private_targets.h</Path>
+          <Category Name="targets">
+            <Category Name="rx63n">
+              <Path>r_lvd_rx\src\targets\rx63n\r_lvd_rx63n.h</Path>
+            </Category>
+          </Category>
+        </Category>
+      </Category>
+      <Category Name="r_mpc_rx">
+        <Path>r_mpc_rx\r_mpc_rx_if.h</Path>
+        <Path>r_mpc_rx\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_mpc_rx\doc\r01an1724ej0240-rx.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_mpc_rx\ref\r_mpc_rx_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_mpc_rx\src\r_mpc_rx.c</Path>
+        </Category>
+      </Category>
+      <Category Name="r_rtc_rx">
+        <Path>r_rtc_rx\r_rtc_rx_if.h</Path>
+        <Path>r_rtc_rx\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_rtc_rx\doc\r01an1817ej0250-rx.pdf</Path>
+          <Path>r_rtc_rx\doc\r20ts0222ej0100-rx-rtc.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_rtc_rx\ref\r_rtc_rx_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_rtc_rx\src\r_rtc_rx.c</Path>
+          <Path>r_rtc_rx\src\r_rtc_rx_hw.c</Path>
+          <Path>r_rtc_rx\src\r_rtc_rx_private.h</Path>
+        </Category>
+      </Category>
+      <Category Name="r_s12ad_rx">
+        <Path>r_s12ad_rx\r_s12ad_rx_if.h</Path>
+        <Path>r_s12ad_rx\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_s12ad_rx\doc\r01an1666ej0300-rx.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_s12ad_rx\ref\r_s12ad_rx_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_s12ad_rx\src\r_s12ad_rx.c</Path>
+          <Path>r_s12ad_rx\src\r_s12ad_rx_private.h</Path>
+          <Category Name="targets">
+            <Category Name="rx63x">
+              <Path>r_s12ad_rx\src\targets\rx63x\r_s12ad_rx63x.c</Path>
+              <Path>r_s12ad_rx\src\targets\rx63x\r_s12ad_rx63x_if.h</Path>
+            </Category>
+            <Category Name="rx65x">
+              <Path>r_s12ad_rx\src\targets\rx65x\r_s12ad_rx65x.c</Path>
+              <Path>r_s12ad_rx\src\targets\rx65x\r_s12ad_rx65x_if.h</Path>
+            </Category>
+          </Category>
+        </Category>
+      </Category>
+      <Category Name="r_sci_rx">
+        <Path>r_sci_rx\r_sci_rx_if.h</Path>
+        <Path>r_sci_rx\readme.txt</Path>
+        <Category Name="doc">
+          <Path>r_sci_rx\doc\r01an1815ej0210-rx.pdf</Path>
+        </Category>
+        <Category Name="ref">
+          <Path>r_sci_rx\ref\r_sci_rx_config_reference.h</Path>
+        </Category>
+        <Category Name="src">
+          <Path>r_sci_rx\src\r_sci_rx.c</Path>
+          <Path>r_sci_rx\src\r_sci_rx_platform.h</Path>
+          <Path>r_sci_rx\src\r_sci_rx_private.h</Path>
+          <Category Name="targets">
+            <Category Name="rx63n">
+              <Path>r_sci_rx\src\targets\rx63n\r_sci_rx63n.c</Path>
+              <Path>r_sci_rx\src\targets\rx63n\r_sci_rx63n_data.c</Path>
+              <Path>r_sci_rx\src\targets\rx63n\r_sci_rx63n_private.h</Path>
+            </Category>
+          </Category>
+        </Category>
+      </Category>
+      <Category Name="src">
+        <Path>src\fat6.c</Path>
+        <Path>src\init.h</Path>
+        <Category Name="device_hw">
+          <Path>src\device_hw\bluetooth.c</Path>
+          <Path>src\device_hw\bluetooth.h</Path>
+          <Path>src\device_hw\display.c</Path>
+          <Path>src\device_hw\display.h</Path>
+          <Path>src\device_hw\dummy_ft.c</Path>
+          <Path>src\device_hw\dummy_ft.h</Path>
+          <Path>src\device_hw\hardware.c</Path>
+          <Path>src\device_hw\hardware.h</Path>
+        </Category>
+        <Category Name="interface">
+          <Path>..\interface\BMZ_BC600.c</Path>
+          <Path>..\interface\BMZ_CTec.c</Path>
+          <Path>..\interface\BMZ_Daitem.c</Path>
+          <Path>..\interface\BMZ_Detect_dc3500.c</Path>
+          <Path>..\interface\BMZ_ESPA.c</Path>
+          <Path>..\interface\BMZ_Esser800x.c</Path>
+          <Path>..\interface\BMZ_FC20.c</Path>
+          <Path>..\interface\BMZ_Flex.c</Path>
+          <Path>..\interface\BMZ_Flex_Compact.c</Path>
+          <Path>..\interface\BMZ_Inspire.c</Path>
+          <Path>..\interface\BMZ_Integral.c</Path>
+          <Path>..\interface\BMZ_MTSBOSCH.c</Path>
+          <Path>..\interface\BMZ_NF3000.c</Path>
+          <Path>..\interface\BMZ_NSC_ProfiSYS.c</Path>
+          <Path>..\interface\BMZ_Protec.c</Path>
+          <Path>..\interface\BMZ_SchranerInterface.c</Path>
+          <Path>..\interface\BMZ_Telenot.c</Path>
+          <Path>..\interface\BMZ_TycoExpert.c</Path>
+          <Path>..\interface\BMZ_TycoRBUS.c</Path>
+          <Path>..\interface\BMZ_TycoRedbus.c</Path>
+          <Path>..\interface\BMZ_test.c</Path>
+          <Path>..\interface\BU_ESPA.c</Path>
+          <Path>..\interface\BU_mobileF.c</Path>
+          <Path>..\interface\Checkliste_fuer_neue_Anpassungen.txt</Path>
+          <Category Name="h">
+            <Path>..\interface\h\BMZ_BC600.h</Path>
+            <Path>..\interface\h\BMZ_CTec.h</Path>
+            <Path>..\interface\h\BMZ_Daitem.h</Path>
+            <Path>..\interface\h\BMZ_ESPA.h</Path>
+            <Path>..\interface\h\BMZ_Esser800x.h</Path>
+            <Path>..\interface\h\BMZ_FC20.h</Path>
+            <Path>..\interface\h\BMZ_Flex.h</Path>
+            <Path>..\interface\h\BMZ_Integral.h</Path>
+            <Path>..\interface\h\BMZ_Interface.h</Path>
+            <Path>..\interface\h\BMZ_MTSBOSCH.h</Path>
+            <Path>..\interface\h\BMZ_NF3000.h</Path>
+            <Path>..\interface\h\BMZ_NSC_ProfiSYS.h</Path>
+            <Path>..\interface\h\BMZ_Protec.h</Path>
+            <Path>..\interface\h\BMZ_SchranerInterface.h</Path>
+            <Path>..\interface\h\BMZ_Telenot.h</Path>
+            <Path>..\interface\h\BMZ_TycoExpert.h</Path>
+            <Path>..\interface\h\BMZ_TycoRBUS.h</Path>
+            <Path>..\interface\h\BMZ_TycoRedbus.h</Path>
+            <Path>..\interface\h\BMZ_test.h</Path>
+            <Path>..\interface\h\BU_ESPA.h</Path>
+            <Path>..\interface\h\BU_mobileF.h</Path>
+          </Category>
+        </Category>
+        <Category Name="shared">
+          <Path>..\shared\UGISbus.c</Path>
+          <Path>..\shared\UGISbus.h</Path>
+          <Path>..\shared\anzeige.c</Path>
+          <Path>..\shared\anzeige.h</Path>
+          <Path>..\shared\checksum.c</Path>
+          <Path>..\shared\checksum.h</Path>
+          <Path>..\shared\control.h</Path>
+          <Path>..\shared\fbf.c</Path>
+          <Path>..\shared\fbf.h</Path>
+          <Path>..\shared\flashprog.c</Path>
+          <Path>..\shared\flashprog.h</Path>
+          <Path>..\shared\history.c</Path>
+          <Path>..\shared\history.h</Path>
+          <Path>..\shared\if_BmzOutput.c</Path>
+          <Path>..\shared\if_BmzOutput.h</Path>
+          <Path>..\shared\if_espa.c</Path>
+          <Path>..\shared\if_espa.h</Path>
+          <Path>..\shared\if_mobileF.h</Path>
+          <Path>..\shared\if_mobileF_new.c</Path>
+          <Path>..\shared\if_mobileF_old.c</Path>
+          <Path>..\shared\meldungen.c</Path>
+          <Path>..\shared\meldungen.h</Path>
+          <Path>..\shared\memory.c</Path>
+          <Path>..\shared\memory.h</Path>
+          <Path>..\shared\mobileF_LAN.c</Path>
+          <Path>..\shared\mobileF_LTE.c</Path>
+          <Path>..\shared\mobileF_TRB.c</Path>
+          <Path>..\shared\moduldata.c</Path>
+          <Path>..\shared\moduldata.h</Path>
+          <Path>..\shared\rtc.c</Path>
+          <Path>..\shared\rtc.h</Path>
+          <Path>..\shared\seriell.c</Path>
+          <Path>..\shared\seriell.h</Path>
+          <Path>..\shared\strings.c</Path>
+          <Path>..\shared\strings.h</Path>
+          <Path>..\shared\syscon.c</Path>
+          <Path>..\shared\syscon.h</Path>
+          <Path>..\shared\tastenfunktionen.c</Path>
+          <Path>..\shared\tastenfunktionen.h</Path>
+          <Path>..\shared\timeUTC.c</Path>
+          <Path>..\shared\timeUTC.h</Path>
+          <Path>..\shared\timer.c</Path>
+          <Path>..\shared\timer.h</Path>
+          <Path>..\shared\utils.c</Path>
+          <Path>..\shared\utils.h</Path>
+          <Path>..\shared\watchdog.c</Path>
+          <Path>..\shared\watchdog.h</Path>
+        </Category>
+      </Category>
+    </Files>
+    <Device Category="com.renesas.cdt.managedbuild.renesas.ccrx.common.option.cpu.rx600" Series="RX">R5F563NBDxFC</Device>
+    <BuildOptions Name="CC-RX" Version="v2.08.00">
+      <BuildMode Active="True" Name="HardwareDebug">
+        <GeneralOptions/>
+        <CompileOptions>
+          <Option>-isa=rxv1</Option>
+          <Option>-endian=big</Option>
+          <Option>-include="${ProjDirPath}\r_can_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_bsp"</Option>
+          <Option>-include="${ProjDirPath}\r_rtc_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_rtc_rx\src"</Option>
+          <Option>-include="${ProjDirPath}\r_cmt_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_cmt_rx\src"</Option>
+          <Option>-include="${ProjDirPath}\r_gpio_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_gpio_rx\src"</Option>
+          <Option>-include="${ProjDirPath}\r_flash_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_flash_rx\src"</Option>
+          <Option>-include="${ProjDirPath}\r_flash_rx\src\flash_type_1"</Option>
+          <Option>-include="${ProjDirPath}\r_flash_rx\src\flash_type_2"</Option>
+          <Option>-include="${ProjDirPath}\r_flash_rx\src\flash_type_3"</Option>
+          <Option>-include="${ProjDirPath}\r_flash_rx\src\flash_type_4"</Option>
+          <Option>-include="${ProjDirPath}\r_flash_rx\src\targets"</Option>
+          <Option>-include="${ProjDirPath}\r_iwdt_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_iwdt_rx\src"</Option>
+          <Option>-include="${ProjDirPath}\r_mpc_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_mpc_rx\src"</Option>
+          <Option>-include="${ProjDirPath}\r_byteq"</Option>
+          <Option>-include="${ProjDirPath}\r_byteq\src"</Option>
+          <Option>-include="${ProjDirPath}\r_sci_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_sci_rx\src"</Option>
+          <Option>-include="${ProjDirPath}\r_s12ad_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_s12ad_rx\src"</Option>
+          <Option>-include="${ProjDirPath}\r_config"</Option>
+          <Option>-include="${ProjDirPath}\r_lvd_rx"</Option>
+          <Option>-include="${ProjDirPath}\r_lvd_rx\src"</Option>
+          <Option>-include="${ProjDirPath}\src\device_hw"</Option>
+          <Option>-include="${ProjDirPath}\..\shared"</Option>
+          <Option>-include="${ProjDirPath}\..\interface\h"</Option>
+          <Option>-include="${ProjDirPath}\..\interface"</Option>
+          <Option>-include="${ProjDirPath}\src"</Option>
+          <Option>-include="${ProjDirPath}\src\Modul"</Option>
+          <Option>-nomessage</Option>
+          <Option>-debug</Option>
+          <Option>-nologo</Option>
+          <Option>-lang=c99</Option>
+          <Option>-lang=cpp</Option>
+          <Option>-output=obj=${CONFIGDIR}\${FILELEAF}.obj</Option>
+          <Option>-obj_path=${CONFIGDIR}</Option>
+        </CompileOptions>
+        <AssembleOptions>
+          <Option>-isa=rxv1</Option>
+          <Option>-endian=big</Option>
+          <Option>-debug</Option>
+          <Option>-nologo</Option>
+          <Option>-output=${CONFIGDIR}</Option>
+        </AssembleOptions>
+        <LinkOptions>
+          <Option>-output="${ProjName}.abs"</Option>
+          <Option>-form=absolute</Option>
+          <Option>-nomessage</Option>
+          <Option>-vect=_undefined_interrupt_source_isr</Option>
+          <Option>-list</Option>
+          <Option>-nooptimize</Option>
+          <Option>-rom=D=R,D_1=R_1,D_2=R_2,PFRAM=RPFRAM,PFUPDATE=RPFUPDATE</Option>
+          <Option>-stack</Option>
+          <Option>-nologo</Option>
+          <Option>-start=SU,SI,B_1,R_1,B_2,R_2,B,R,RPFRAM,RPFUPDATE/04,CDeviceConfig_1/0100000,C_1,C_2,C,C$*,D*,W*,L,P*/0FFF00000,CDeviceInfo_1/0FFF3FF00,FIXEDVECT/0FFFFFF80</Option>
+          <Option>-end</Option>
+          <Option>-output="${ProjName}.mot"</Option>
+          <Option>-form=stype</Option>
+          <Option>-byte_count=10</Option>
+          <Option>-nologo</Option>
+          <Option>-nomessage</Option>
+          <Option>-exit</Option>
+          <PreLinker>Auto</PreLinker>
+        </LinkOptions>
+        <LibraryGenerateOptions>
+          <Option>-isa=rxv1</Option>
+          <Option>-endian=big</Option>
+          <Option>-lang=c99</Option>
+          <Option>-head=runtime,ctype,stdarg,stdio,stdlib,string,new</Option>
+          <Option>-output="${ProjName}.lib"</Option>
+          <Option>-nologo</Option>
+          <GenerateMode>BuildOptionChanged</GenerateMode>
+        </LibraryGenerateOptions>
+        <LinkOrder>
+          <Path>HardwareDebug\r_bsp/board/rskrx63n\dbsct.obj</Path>
+          <Path>HardwareDebug\r_bsp/board/rskrx63n\hwsetup.obj</Path>
+          <Path>HardwareDebug\r_bsp/board/rskrx63n\lowlvl.obj</Path>
+          <Path>HardwareDebug\r_bsp/board/rskrx63n\lowsrc.obj</Path>
+          <Path>HardwareDebug\r_bsp/board/rskrx63n\resetprg.obj</Path>
+          <Path>HardwareDebug\r_bsp/board/rskrx63n\sbrk.obj</Path>
+          <Path>HardwareDebug\r_bsp/board/rskrx63n\vecttbl.obj</Path>
+          <Path>HardwareDebug\r_bsp/mcu/all\r_bsp_common.obj</Path>
+          <Path>HardwareDebug\r_bsp/mcu/rx63n\cpu.obj</Path>
+          <Path>HardwareDebug\r_bsp/mcu/rx63n\locking.obj</Path>
+          <Path>HardwareDebug\r_bsp/mcu/rx63n\mcu_clocks.obj</Path>
+          <Path>HardwareDebug\r_bsp/mcu/rx63n\mcu_init.obj</Path>
+          <Path>HardwareDebug\r_bsp/mcu/rx63n\mcu_interrupts.obj</Path>
+          <Path>HardwareDebug\r_bsp/mcu/rx63n\mcu_locks.obj</Path>
+          <Path>HardwareDebug\r_byteq/src\r_byteq.obj</Path>
+          <Path>HardwareDebug\r_can_rx\r_can_api.obj</Path>
+          <Path>HardwareDebug\r_cmt_rx/src\r_cmt_rx.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src/flash_type_1\r_codeflash.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src/flash_type_1\r_codeflash_extra.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src/flash_type_1\r_dataflash.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src/flash_type_1\r_flash_type1.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src/flash_type_1\r_flash_utils.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src/flash_type_2\r_flash_type2.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src/flash_type_3\r_flash_type3.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src/flash_type_4\r_flash_type4.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src\r_flash_fcu.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src\r_flash_group.obj</Path>
+          <Path>HardwareDebug\r_flash_rx/src\r_flash_rx.obj</Path>
+          <Path>HardwareDebug\r_gpio_rx/src\r_gpio_rx.obj</Path>
+          <Path>HardwareDebug\r_gpio_rx/src/targets/rx63n\r_gpio_rx63n.obj</Path>
+          <Path>HardwareDebug\r_iwdt_rx/src\r_iwdt_rx.obj</Path>
+          <Path>HardwareDebug\r_lvd_rx/src\r_lvd_rx.obj</Path>
+          <Path>HardwareDebug\r_lvd_rx/src\r_lvd_rx_hw.obj</Path>
+          <Path>HardwareDebug\r_mpc_rx/src\r_mpc_rx.obj</Path>
+          <Path>HardwareDebug\r_rtc_rx/src\r_rtc_rx.obj</Path>
+          <Path>HardwareDebug\r_rtc_rx/src\r_rtc_rx_hw.obj</Path>
+          <Path>HardwareDebug\r_s12ad_rx/src\r_s12ad_rx.obj</Path>
+          <Path>HardwareDebug\r_s12ad_rx/src/targets/rx63x\r_s12ad_rx63x.obj</Path>
+          <Path>HardwareDebug\r_s12ad_rx/src/targets/rx65x\r_s12ad_rx65x.obj</Path>
+          <Path>HardwareDebug\r_sci_rx/src\r_sci_rx.obj</Path>
+          <Path>HardwareDebug\r_sci_rx/src/targets/rx63n\r_sci_rx63n.obj</Path>
+          <Path>HardwareDebug\r_sci_rx/src/targets/rx63n\r_sci_rx63n_data.obj</Path>
+          <Path>HardwareDebug\src/device_hw\bluetooth.obj</Path>
+          <Path>HardwareDebug\src/device_hw\display.obj</Path>
+          <Path>HardwareDebug\src/device_hw\dummy_ft.obj</Path>
+          <Path>HardwareDebug\src/device_hw\hardware.obj</Path>
+          <Path>HardwareDebug\src\fat6.obj</Path>
+          <Path>HardwareDebug\src/interface\BMZ_BC600.obj</Path>
+          <Path>HardwareDebug\src/interface\BMZ_Flex_Compact.obj</Path>
+          <Path>HardwareDebug\src/interface\BMZ_Inspire.obj</Path>
+          <Path>HardwareDebug\src/interface\BMZ_Integral.obj</Path>
+          <Path>HardwareDebug\src/interface\BMZ_MTSBOSCH.obj</Path>
+          <Path>HardwareDebug\src/interface\BMZ_NF3000.obj</Path>
+          <Path>HardwareDebug\src/interface\BMZ_Telenot.obj</Path>
+          <Path>HardwareDebug\src/interface\BMZ_TycoRedbus.obj</Path>
+          <Path>HardwareDebug\src/shared\UGISbus.obj</Path>
+          <Path>HardwareDebug\src/shared\anzeige.obj</Path>
+          <Path>HardwareDebug\src/shared\checksum.obj</Path>
+          <Path>HardwareDebug\src/shared\fbf.obj</Path>
+          <Path>HardwareDebug\src/shared\flashprog.obj</Path>
+          <Path>HardwareDebug\src/shared\history.obj</Path>
+          <Path>HardwareDebug\src/shared\if_BmzOutput.obj</Path>
+          <Path>HardwareDebug\src/shared\if_espa.obj</Path>
+          <Path>HardwareDebug\src/shared\if_mobileF_new.obj</Path>
+          <Path>HardwareDebug\src/shared\meldungen.obj</Path>
+          <Path>HardwareDebug\src/shared\memory.obj</Path>
+          <Path>HardwareDebug\src/shared\mobileF_LAN.obj</Path>
+          <Path>HardwareDebug\src/shared\mobileF_LTE.obj</Path>
+          <Path>HardwareDebug\src/shared\mobileF_TRB.obj</Path>
+          <Path>HardwareDebug\src/shared\moduldata.obj</Path>
+          <Path>HardwareDebug\src/shared\rtc.obj</Path>
+          <Path>HardwareDebug\src/shared\seriell.obj</Path>
+          <Path>HardwareDebug\src/shared\strings.obj</Path>
+          <Path>HardwareDebug\src/shared\syscon.obj</Path>
+          <Path>HardwareDebug\src/shared\tastenfunktionen.obj</Path>
+          <Path>HardwareDebug\src/shared\timeUTC.obj</Path>
+          <Path>HardwareDebug\src/shared\timer.obj</Path>
+          <Path>HardwareDebug\src/shared\utils.obj</Path>
+          <Path>HardwareDebug\src/shared\watchdog.obj</Path>
+          <Path>HardwareDebug\FAT6.lib</Path>
+        </LinkOrder>
+        <NoTargetFile Target="..\interface\BMZ_CTec.c"/>
+        <NoTargetFile Target="..\interface\BMZ_Daitem.c"/>
+        <NoTargetFile Target="..\interface\BMZ_Detect_dc3500.c"/>
+        <NoTargetFile Target="..\interface\BMZ_ESPA.c"/>
+        <NoTargetFile Target="..\interface\BMZ_Esser800x.c"/>
+        <NoTargetFile Target="..\interface\BMZ_FC20.c"/>
+        <NoTargetFile Target="..\interface\BMZ_Flex.c"/>
+        <NoTargetFile Target="..\interface\BMZ_NSC_ProfiSYS.c"/>
+        <NoTargetFile Target="..\interface\BMZ_Protec.c"/>
+        <NoTargetFile Target="..\interface\BMZ_SchranerInterface.c"/>
+        <NoTargetFile Target="..\interface\BMZ_TycoExpert.c"/>
+        <NoTargetFile Target="..\interface\BMZ_TycoRBUS.c"/>
+        <NoTargetFile Target="..\interface\BMZ_test.c"/>
+        <NoTargetFile Target="..\interface\BU_ESPA.c"/>
+        <NoTargetFile Target="..\interface\BU_mobileF.c"/>
+        <NoTargetFile Target="..\shared\if_mobileF_old.c"/>
+        <CommonOptions>
+          <IncludePathForC>"${ProjDirPath}\r_can_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_bsp"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_rtc_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_rtc_rx\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_cmt_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_cmt_rx\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_gpio_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_gpio_rx\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_flash_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_flash_rx\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_flash_rx\src\flash_type_1"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_flash_rx\src\flash_type_2"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_flash_rx\src\flash_type_3"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_flash_rx\src\flash_type_4"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_flash_rx\src\targets"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_iwdt_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_iwdt_rx\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_mpc_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_mpc_rx\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_byteq"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_byteq\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_sci_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_sci_rx\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_s12ad_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_s12ad_rx\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_config"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_lvd_rx"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\r_lvd_rx\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\src\device_hw"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\..\shared"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\..\interface\h"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\..\interface"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\src"</IncludePathForC>
+          <IncludePathForC>"${ProjDirPath}\src\Modul"</IncludePathForC>
+        </CommonOptions>
+      </BuildMode>
+    </BuildOptions>
+  </Project>
+</MicomToolCommonProjectFile>

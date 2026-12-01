@@ -1,0 +1,573 @@
+/**********************************************************************
+*                                                                    	*
+*  FILE        :fbfData.c		                                        	*
+*  DATE        :									                                    *
+*  DESCRIPTION :										                                  *
+*  CPU TYPE    :					                                            *
+*  Created			:Ch.K.                                                *
+*  Rev.        :1.0                                             			*
+*  Copyright 2008 SCHRANER GmbH                                      	*
+*                                                                    	*
+* DM091005 IO Karte nach RedBus                                     	*
+* DM091104 Pruefen ob FBFStatus Vorhanden REDBUS (BMZ on SM3)				*
+*	DM091104 war falsch da es ein 4fach Array ist												*
+*	DM091119 Fuer wiederholung FBF CMD															 		*
+*	DM211214 Variablen Zuweisung  ueberarbeitet                       	*
+*	SH211220 alte Funktionsnamen aufgefuehrt                          	*
+*	SH251103 LED_Alarmierung und Taste_Akustik -> isTasterAkustikAbPressed, StateAlerting*
+* SH260112 FbfRasterSichern() nicht nur AkustikAb											*
+* SH260707 StateUE hinzu: wenn UE ab kein UEpruef											*
+* SH260805 LED in Taste empfangen = Taste gerastet
+* SH261102 15min-Timer bei BMZr starten wenn LED in Arr : FBF2LedArr()
+* SH261111 wenn keine FBF im UGIS keine FBF-Daten senden: return in NewFBFCmd2BMZ() bzw. NewFBFStat2FBF()
+***********************************************************************/
+#include "moduldata.h"
+#include "fbf.h"//SH241212 isTasterXxxPressed
+#include "timer.h"
+//device_HW
+#include "hardware.h"
+#ifndef deviceFAT6
+	#include "frontend.h"
+#endif
+
+uint8_t SHDebug =1;//SH210621
+unsigned char cFBFAlt=0;
+unsigned char cFBFNeu=0;
+//unsigned char FBFStatus=0;	//??? bei InitRequest() = true; Nur in Anpassung FC20=false => SH260420 raus: Variable FBFStatus nie gesetzt
+unsigned char FBFLedMem=0;
+unsigned char UEP=0;				//alter Zustand Tatse UeE-pruefen: ist in SiemensFC20 und war in altem UGISBus nur "Umschalt"-befehl = nicht klar wie es aktuell ist
+
+//UEP:
+//
+
+uint16_t	UGIS_FBFCMD_Timeout = 0;  //DM260220 Timeout fuer wiederholung
+char szLastFbfCmd[8] = "       ";
+
+
+int8_t FBFActArrNr;		 				  // DM091119 Aktuelles FBF Arr
+sFBF_t ArrFBFData[10];					//SH240103 ArrFBFData[6->10] weil auch Leds in Tasten
+uint8_t FBFAktiv = false;  			// aus utils.c verschoben
+sLED_t LedFtStateArr[7][LedStateAnz];		// Array fuer LED in den FT Geraeten (FAT_FT, FBF_FT, FBF_C, FBF_SIT)
+//SH240104 StateArr[6->7] da devSM4...devFAT6 = 0...6 siehe utils.h
+volatile bool is_FK1SV_on=false;//SH250728
+volatile bool is_FK2SV_on=false;//SH250728
+
+
+extern const char * const s_LED_TYPES[] = {
+		[LED_Btr] 						= "Betr",
+		[LED_Alarm] 					= "Al",
+		[LED_Stoerung] 				= "Stör",
+		[LED_Abschaltung] 		= "Ab",
+		[LED_LoeschAnlage] 		= "LA",
+		[LED_Alarmierung] 		= "Alarmier",
+		[LED_Akustik] 				= "Ak",
+		[LED_UE_Ab] 					= "ÜE Ab",
+		[LED_UE_Ausg] 				= "ÜE Ausg",
+		[LED_Brandfall] 			= "BF",
+		[LED_BMZ_Rueck] 			= "BMZ Rück",
+		[LED_Key_AK] 					= "T Ak",
+		[LED_Key_UE_Ab] 			= "T ÜE Ab",
+		[LED_Key_BF] 					= "T BF",
+		[LED_KeyUp] 					= "T Hoch",
+		[LED_KeyDown] 				= "T Runter",
+		[LED_KeyEbene] 				= "T Ebene",
+		[LED_KeySummerAb] 		= "T Summer Ab",
+		[LED_HGB_Generic] 		= "HGB",
+		[LED_Brandalarm] 			= "Brandalarm",
+		[LED_Fernalarm] 			= "Fernalarm",
+		[LED_Zusatz1] 				= "Z1",
+		[LED_Zusatz2] 				= "Z2",
+		[LED_Zusatz3] 				= "Z3",
+		[LED_Zusatz4] 				= "Z4",
+		[LED_Key_Alarmierung] = "T Alarmier",
+		[LED_Voralarm] 				= "VAlarm",
+		[LED_RevAlarm] 				= "RevAlarm",
+		[LED_Revision] 				= "Revision",
+		[LED_Gateway] 				= "Gateway",
+};
+
+
+//Prototypen lokal
+//void FbfRasterSichern(uint8_t OutElement, uint8_t OutState);//extern fbf.c
+
+
+void InitFBFData()				//Init Mem fuer FBF
+{
+	uint8_t i ,j;
+
+	for(i=0;i<10;i++)//SH240103 ArrFBFData[6->10]
+		memset(&ArrFBFData[i],0,sizeof(sFBF_t));
+
+	for(i=0;i<6;i++) 	{				// Initialisieren aller LED Speicher
+		for(j=0;j<LedStateAnz;j++) 	{
+			memset(&LedFtStateArr[i][j],0,sizeof(sLED_t));
+		}
+	}
+}
+
+void printDbgFbfArr(t_DebugLevel level, char *VName, int i, uint8_t myElement, uint8_t myState) {
+	char dbgStr[128];
+	char dbgVal[16];
+	memset(dbgStr,0,sizeof(dbgStr));
+	memset(dbgVal,0,sizeof(dbgVal));
+	strcpy(dbgStr, VName);
+	dbgStr[14] = 0x30 + i;  															// Array Nummer im DEBUG String
+	switch(myElement)//SH220203
+	{
+		//case T_EXTING:				strcat(dbgStr,"Loeschanlage"); break;	// 0x00
+		case Taste_Brandfall:				strcat(dbgStr,"Brandfall   ");	break;  // 0x01		Taste Brandfall
+		case Taste_UE_Ab:						strcat(dbgStr,"UE ab       ");	break;	// 0x02	 	Taste UE ab
+		case Taste_UE_Pruefen:			strcat(dbgStr,"UE pruefen  ");	break;	//und UE pruefen
+		case Taste_Akustik:					strcat(dbgStr,"Akustik     ");	break;	// 0x03  	Taste Akustik ab
+		case Taste_BMZ_Rueck :			strcat(dbgStr,"BMZ rueckst ");	break;	// 0x04		Taste BMZ Rückstellen
+		case Taste_Summer_Ab :			strcat(dbgStr,"Summer ab ");		break;	// 0x0e		Taste SummerAb
+		case Taste_Alarmierung_Ab :	strcat(dbgStr,"Alarmierr.ab/an "); break;	// 0x0f		Taste Alarmierung
+		//OUT1...OUT8 muss noch rein TODO
+		default:										strcat(dbgStr,"unbek. Taste ");	break;	//
+	}
+	switch(myState)
+	{
+		case T_UP:				strcat(dbgVal,"OFF");		break;  // 0x00
+		case T_DOWN:			strcat(dbgVal,"ON");		break;  // 0x01
+		//case TR_TEST:		strcat(dbgVal,"TEST");	break;  // 0x02
+		//case TR_RESET:	strcat(dbgVal,"RESET");	break;  // 0x03
+		default:					strcat(dbgStr,"unbek. Status");	break;	//
+	}
+	printDbgLevel(level, dbgStr,dbgVal);
+}
+
+void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed)  // Taste in das Array eintragen  toRed = false wenn die Taste ueber UGISBus kommt (sonst LOOP)
+{																																			// FBF Taste ==> deviceA ==> UGISBus ==> deviceB ==> BMZ
+	int i;																															// FBF Taste ==> deviceA ==> BMZ
+
+	if(OutElement== Taste_UE_Ab)//SH260707
+	{
+		if(OutState == T_DOWN) StateUE |= 0x01;
+		else StateUE &= ~0x01;
+	}
+
+	//CommTxString(COM1, "\tFBFKey2Arr Taste->Arr:");CommTxChar(COM1, OutElement);CommTxChar(COM1, OutState);//
+	// Wenn FBF Befehl schon im Puffer, dann diesen updaten
+	for(i=0; i<10; i++)
+		if ((true == ArrFBFData[i].FBFOutProcess) && (ArrFBFData[i].FBFOutElement == OutElement) )//&& (ArrFBFData[i].FBFOutState == OutState))
+		{
+			printDbgLevel(DebugInternalWarning, "Dbg9402 Warning FBFTaste2Arr ","Meldung ist schon/noch im Speicher");//DebugFrontendError->InternalWarning weil auch hier Taste aus UGISBus
+			ArrFBFData[i].FBFOutState = OutState;//SH241212 nicht beide Status ablegen nur den überschreiben
+			if (sysconpro_config.BMZSchnittstelleAktiv())	SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Local, ON);	//SH260928
+			if ((toRed == true) && sysconpro_config.UGISBusAktiv()) SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, ON);	//SH260928
+			FbfRasterSichern(OutElement,OutState);
+			//CommTxString(COM1, "***schon drin");//
+			return;
+		}
+	//FBF Befehl in den naechsten freien Puffer schreiben
+	for(i=0; i<10; i++)
+		if (false == ArrFBFData[i].FBFOutProcess)
+		{
+			ArrFBFData[i].FBFOutElement = OutElement;
+			ArrFBFData[i].FBFOutState 	= OutState;
+			ArrFBFData[i].FBFTransmitionCount 	= 2;
+//			ArrFBFData[i].FBFOutProcess = true;
+//			if (sysconpro_config.BMZSchnittstelleAktiv())			// BMZ an diesem Geraet SH250821 raus: nun immer FBF-Arr abrufen wegen SummerAb
+			SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Local, ON);	  // Taste wird an BMZ an diesem Geraet gesendet: Platz besetzt
+			if ((toRed == true) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus Taste wird weitergereicht
+				SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, ON);	    // Taste wird ueber UGISBus weitergereicht
+			FbfRasterSichern(OutElement,OutState);
+			//CommTxString(COM1, " an Platz,Process:");CommTxChar(COM1, i);CommTxChar(COM1, ArrFBFData[i].FBFOutProcess);//
+			printDbgFbfArr(DebugInternalInfo, "DBG3801 idx =   FBFTaste2Arr   : ", i, OutElement, OutState);
+			return;
+		}
+		//else {CommTxString(COM1, " BESETZT Platz,Process,El,Stat:");CommTxChar(COM1, i);CommTxChar(COM1, ArrFBFData[i].FBFOutProcess);CommTxChar(COM1, ArrFBFData[i].FBFOutElement);CommTxChar(COM1, ArrFBFData[i].FBFOutElement);}//
+	//CommTxString(COM1, "***Array voll!");//
+	printDbgLevel(DebugError, "ERR9405 ERROR sFBF2RED","Array ist voll");
+}
+
+
+void FBFTaste2Arr(uint8_t OutElement, uint8_t OutState)
+{
+	FBFKey2Arr(OutElement, OutState, true);  // In Array eintragen und ueber UGISBus senden
+}
+
+//---------------------------------------------------------------------------------------------------------------------
+void SetFBFCmd(char* szFBF)   				//  Taste ueber UGISBus erhalten
+{
+	char sp[3] = "  ";
+	uint8_t OutElement;
+	uint8_t OutState;
+
+	memcpy(sp,&szFBF[1],2);  
+	OutElement = BuildByte(sp);
+	memcpy(sp,&szFBF[3],2);  
+	OutState = BuildByte(sp);
+	//CommTxString(COM1, "\t\treceive Taste szFBF->Arr:");CommTxChar(COM1, OutElement);CommTxChar(COM1, OutState);//
+	FBFKey2Arr(OutElement, OutState, false);  // Ueber UGISBus gekommen, also nicht wieder zuruecksenden
+}
+
+int NewFBFCmd2BMZ(char* szFBF)						//  pruefen ob was zu senden   FBF-Arr  ==> UGISBus.c
+{
+	int i;
+	char sp[3];
+	for (i=0; i<10; i++)
+	{
+		if (ArrFBFData[i].FBFOutProcess & BMZ_Ugis)
+		{
+			if(UgisDeviceContent==1)//SH261111 gibt nur FATs = interessiert keinen
+			{
+				ArrFBFData[i].FBFOutProcess = false;
+				SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, OFF);//unnoetig weil bereits=false?
+				return false;
+			}
+
+			szFBF[0] = 0x30 + i;
+			SplittByte(sp,ArrFBFData[i].FBFOutElement);
+			memcpy(&szFBF[1],sp,2);
+			SplittByte(sp,ArrFBFData[i].FBFOutState);
+			memcpy(&szFBF[3],sp,2);
+
+			if(ArrFBFData[i].FBFOutElement==Taste_Akustik) isTasterAkustikAbPressed = ArrFBFData[i].FBFOutState;//SH251103
+			//FbfRasterSichern(ArrFBFData[i].FBFOutElement, ArrFBFData[i].FBFOutState);//SH260112 nicht nur Akustik ab
+			//CommTxString(COM1, "\tNewFBFCmd2BMZ():");CommTxChar(COM1,ArrFBFData[i].FBFOutElement );CommTxChar(COM1,ArrFBFData[i].FBFOutState );//
+			//#ifdef deviceBWA //SH260609 m_TimerBF_LedAkustikAb raus: nur in Anpassung			printDbgFbfArr(DebugInternalInfo, "DBG3821 idx =   NewFBFRed2BMZ  : ", i, ArrFBFData[i].FBFOutElement, ArrFBFData[i].FBFOutState);
+
+			if (ArrFBFData[i].FBFTransmitionCount > 0)
+			{
+				ArrFBFData[i].FBFTransmitionCount--;
+			  if (ArrFBFData[i].FBFTransmitionCount == 0)
+			  {
+			  	ArrFBFData[i].FBFOutProcess = false;
+			    SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, OFF);//unnoetig weil bereits=false?
+			  }
+			}
+			return true;  // Neue Daten
+		}
+	}
+	return false;	  // Nichts neues
+}
+
+int NewFBF4BMZ(uint8_t* OutElement, uint8_t* OutState)		// Taste aus Arr an BMZ uebermitteln: Interface der jeweiligen Anpassung
+{
+	int i;
+
+	for (i=0; i<10; i++)
+	{
+		if (ArrFBFData[i].FBFOutProcess & BMZ_Local)
+		{
+			*OutElement = ArrFBFData[i].FBFOutElement;
+			*OutState = ArrFBFData[i].FBFOutState;
+			SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Local, OFF);	// Taste wird an BMZ an diesem Geraet gesendet: Platz wieder frei
+#ifdef BMZ_AlterRedBus//SH260624 in RedBus gesendet = wie  in UGIS gesendet
+			ArrFBFData[i].FBFOutProcess = false;
+			SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, OFF);
+#endif
+			if(ArrFBFData[i].FBFOutElement==Taste_Akustik) isTasterAkustikAbPressed=ArrFBFData[i].FBFOutState;//SH251103
+			//FbfRasterSichern(ArrFBFData[i].FBFOutElement, ArrFBFData[i].FBFOutState);//SH260112 nicht nur Akustik ab
+			//CommTxString(COM1, "\tNewFBF4BMZ() TasteArr->BMZ(Platz,Proz,El,Stat:");CommTxChar(COM1,i );CommTxChar(COM1,ArrFBFData[i].FBFOutProcess);CommTxChar(COM1,ArrFBFData[i].FBFOutElement );CommTxChar(COM1,ArrFBFData[i].FBFOutState );//
+			//#ifdef deviceBWA //SH260609 m_TimerBF_LedAkustikAb raus: nur in Anpassung
+			printDbgFbfArr(DebugInternalInfo, "DBG3806 idx =   NewFBF4BMZ     : ", i, *OutElement, *OutState);
+			return true;  // Neue Daten
+		}
+	}
+	return false;	  // Nichts neues
+}
+
+//-------------------------------------------------------------------------------------------------------------------------------------
+// Debug Ausgabe fuer FBF Status Informationen (LED Zustaende)
+void printDbgLedArr(t_DebugLevel level, char *VName, int i, uint8_t myElement, uint8_t myState) {
+	char dbgStr[128];
+	char dbgVal[16];
+	memset(dbgStr,0,sizeof(dbgStr));
+	memset(dbgVal,0,sizeof(dbgVal));
+	strcpy(dbgStr, VName);
+	dbgStr[14] = 0x30 + i;  															// Array Nummer im DEBUG String
+
+	// TODO: ersetzen durch s_LED_TYPES, wo moeglich (nicht DISPLAY_RESET, HGB. Sonst geht alles?)
+	switch(myElement)
+	{
+		case LED_Btr:						strcat(dbgStr,"LED Betrieb      ");		break;	// 0x00
+		case LED_LoeschAnlage:	strcat(dbgStr,"LED Loeschanlage ");		break;  // 0x01
+		case LED_Akustik:				strcat(dbgStr,"LED Akustik      ");		break;	// 0x02
+		case LED_UE_Ab:					strcat(dbgStr,"LED UE ab        ");		break;	// 0x03
+		case LED_UE_Ausg:				strcat(dbgStr,"LED UE ausgel.   ");		break;	// 0x04
+		case LED_Brandfall:			strcat(dbgStr,"LED Brandfall    ");		break;	// 0x05
+		case LED_BMZ_Rueck:			strcat(dbgStr,"LED BMZ Rueck    ");		break;	// 0x06
+		case LED_Key_AK:				strcat(dbgStr,"LED Taste AK     ");		break;	// 0x07
+		case LED_Key_UE_Ab:			strcat(dbgStr,"LED Taste UE     ");		break;	// 0x08
+		case LED_Key_BF:				strcat(dbgStr,"LED Taste BF     ");		break;	// 0x09
+		case LED_Alarm:					strcat(dbgStr,"LED ALARM        ");		break;  // 0x0A
+		case LED_Stoerung:			strcat(dbgStr,"LED Stoerung     ");		break;  // 0x0B
+		case LED_Abschaltung:		strcat(dbgStr,"LED Abschaltung  ");		break;  // 0x0C
+		case DISPLAY_RESET: 		strcat(dbgStr,"DISPLAY_RESET    ");		break;  // 0x0D
+		case HGB:								strcat(dbgStr,"HGB              ");		break;  // 0x0E
+
+		case LED_Zusatz1:				strcat(dbgStr,"LED Zusatz1      ");		break;  // 0x0F
+		case LED_Zusatz2:				strcat(dbgStr,"LED Zusatz2      ");		break;  // 0x10
+		case LED_Zusatz3:				strcat(dbgStr,"LED Zusatz3      ");		break;  // 0x11
+		case LED_Zusatz4:				strcat(dbgStr,"LED Zusatz4      ");		break;  // 0x12
+		case LED_Key_Alarmierung:	
+														strcat(dbgStr,"LED Key Alarmier ");		break;  // 0x13
+		case LED_Alarmierung:		strcat(dbgStr,"LED Alarmierung  ");		break;  // 0x14
+		case LED_Voralarm:			strcat(dbgStr,"LED Voralarm     ");		break;  // 0x15
+		case LED_RevAlarm:			strcat(dbgStr,"LED RevAlarm     ");		break;  // 0x16
+		case LED_Revision:			strcat(dbgStr,"LED Revision     ");		break;  // 0x17
+		case LED_Gateway:				strcat(dbgStr,"LED Gateway      ");		break;  // 0x18
+
+		case LED_KeyUp:					strcat(dbgStr,"LED Key Up       ");		break;  // 0x19
+		case LED_KeyDown:				strcat(dbgStr,"LED Key Down     ");		break;  // 0x1A
+		case LED_KeyEbene:			strcat(dbgStr,"LED Key Ebene    ");		break;  // 0x1B
+		case LED_KeySummerAb:		strcat(dbgStr,"LED Key Summer ab");		break;  // 0x1C
+
+		case LED_Brandalarm:    strcat(dbgStr,"LED Brandalarm   ");		break;  // 0x1D
+		case LED_Fernalarm:			strcat(dbgStr,"LED Fernalarm    ");		break;  // 0x1E
+		default:
+			printDbgLevelHex(level, "DBG3825 Unbekannte LED Id ", myElement);
+			strcat(dbgStr,"LED Undefiniert  ");		
+			break;
+	}
+	switch(myState)
+	{
+		case tLED_OFF: 	strcat(dbgVal,"Aus"); 	break;  // 0x00
+		case tLED_ON:		strcat(dbgVal,"Ein");		break;  // 0x01
+		case tLED_1HZ:	strcat(dbgVal,"1Hz");		break;	// 0x02
+		case tLED_2HZ:	strcat(dbgVal,"2Hz");		break;	// 0x03
+	default:
+		itoa(myState,dbgVal,10);	break;		// Bei Fehler Wert ausgeben
+	}
+	printDbgLevel(level, dbgStr,dbgVal);
+}
+//   FBFLed2Arr() gibts auch
+void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed)  // LED->Array  toRed = false wenn die LED ueber UGISBus kommt (sonst LOOP)
+{
+	int i;
+	// Zu Beginn koennen ueber UGISBus FBF-LED-Stati 0xFF kommen. Werden ignoriert.
+	if( (InState == 0xFF) || (InElement>LED_Zusatz4) ) {//SH261014 aush LED_FAT_Zusatz am FAT
+		printDbgLevelFormat(DebugInternalWarning, "§ FBF2LedArr: Status 0xFF für LED 0x%02X erhalten, wird irgnoriert\n", InElement);
+		return;
+	}
+
+	//SH261102 BMZr Timer bereits hier starten(auch in Master ohne FT) wenn LED in ArrFBF[]
+	if(InElement == LED_BMZ_Rueck)
+	{
+		//CommTxString(COM1, " FBMZr zustand(El,St):");CommTxChar(COM1, InElement+0x30);CommTxChar(COM1, InState+0x30);//
+		if(InState==tLED_ON)
+		{
+			//CommTxString(COM1, " LED=ON");//
+			if(StateFbfLed[InElement]!=InState)//Zustand neu? in StateFbfLed[]
+				StateFbfLed[InElement]=InState;
+			if(FBF_15Min_aktiv == false)//Timer starten wenn noch nicht laeuft
+			{
+				ReStartTimer(m_TimerFBF15Min);
+				FBF_15Min_aktiv = true;
+			}
+		}
+		else if( (InState==tLED_RESET_NO_TIMER) || (FBF_15Min_aktiv==false) )//sofort aus oder Timer vorbei
+		{
+			StoppTimer(m_TimerFBF15Min);
+			FBF_15Min_aktiv = false;
+			StateFbfLed[InElement]=InState;
+		}
+	}
+	else//andere LEDs
+
+		StateFbfLed[InElement]=InState;//Zwischenspeicher: demnaechst ->Flash
+	//CommTxString(COM1, "\t FBF2LedArr() El,St:");CommTxChar(COM1, InElement+0x30);CommTxChar(COM1, InState+0x30);//
+
+	//Wenn UEab kein UEpruefen(egal wer abgeschaltet)
+	if(InElement== LED_UE_Ab)//SH260707
+	{
+		if(InState == tLED_ON) StateUE |= 0x02;
+		else StateUE &= ~0x02;
+	}
+
+	//Wenn LEDs in Taster(aus UGIS empfangen) = auch Taste als gerastet SH260805
+	if(InElement==LED_Key_AK)
+		FbfRasterSichern(Taste_Akustik,InState);//T_DOWN=1=tLED_ON | T_UP=0=tLED_OFF
+	if(InElement==LED_Key_UE_Ab)
+		FbfRasterSichern(Taste_UE_Ab,InState);
+	if(InElement==LED_Key_BF)
+		FbfRasterSichern(Taste_Brandfall,InState);
+
+	// Wenn FBF Befehl schon im Puffer, nur FBFInProcess setzen
+	for(i=0; i<10; i++) {
+		if ((ArrFBFData[i].FBFInElement == InElement) && (ArrFBFData[i].FBFInState == InState)) {//SH261006 FBFInProcess auf jeden fall neu setzen falls anders
+			SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Local, ON);	  // LED wird am BMZ Interface dieses Geraets gesetzt
+			if ((toRed == true) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus LED wird weitergereicht
+				SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, ON);	    // LED wird ueber UGISBus weitergereicht
+
+			printDbgLevel(DebugFrontendDebug, "DBG9404 FBFLed2Arr ","LED noch zu schalten");
+			//CommTxString(COM1, " LED schon zu schalten(i,Process):");CommTxChar(COM1, i);CommTxChar(COM1, ArrFBFData[i].FBFInProcess);//
+			return;
+		}
+	}
+	//FBF-LED neu in Arr
+	for(i=0;i<10;i++)
+	{
+		if(!ArrFBFData[i].FBFInProcess)
+		{
+			//CommTxString(COM1, "\t LED in Arr eintragen (FBF2LedArr)");CommTxChar(COM1, InElement+0x30);CommTxChar(COM1, InState+0x30);//
+			ArrFBFData[i].FBFInElement = InElement; // T_RTFIRE; 		// UE
+			ArrFBFData[i].FBFInState = InState;			// T_OFF; 			// Ab
+			SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Local, ON);	  // LED wird am BMZ Interface dieses Geraets gesetzt
+			if ((toRed == true) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus LED wird weitergereicht
+				SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, ON);	    // LED wird ueber UGISBus weitergereicht
+			//CommTxString(COM1, " LED neu zu schalten(i):");CommTxChar(COM1, i);//
+			printDbgLedArr(DebugFrontendInfo, "DBG3901 idx =   FBFLed2Arr     : ", i, InElement, InState);
+			return;
+		}
+	}
+	//CommTxString(COM1, " ERROR Array voll");//
+	printDbgLevel(DebugFrontendDebug,"ERR2002 FBF2LedArr() ArrFBFData[] voll ",0);//SH261013
+}
+
+void FBFLed2Arr(unsigned char InElement, unsigned char InState)  // BMZ sendet FBF LED Zustand via Interface
+{
+	FBF2LedArr(InElement, InState, true);//LED->Arr und UGIS
+}
+
+void SetFBFStatus(char* szFBF) // LED aus UGISBus -> ArrFBFData
+{
+	char sp[3] = "  ";
+	uint8_t InElement;
+	uint8_t InState;
+
+	memcpy(sp,&szFBF[1],2);//SH211221 Versuch szFBF[2] bei BMZ_UGISBus.c
+	InElement = BuildByte(sp);
+	memcpy(sp,&szFBF[3],2);//SH211221 Versuch szFBF[4] bei BMZ_UGISBus.c
+	InState = BuildByte(sp);
+	//CommTxString(COM1, "\t\tUGIS Fbf-led ->Arr:");	CommTxChar(COM1, InElement+0x30);CommTxChar(COM1, InState+0x30);//
+	FBF2LedArr(InElement, InState, false);
+}
+
+	//-------------------------------------------------------------------------------------------------------------------------------------
+//alt: int ReadNewFBFStatus(char* szFBF)   // DM091104 Umbenannt FBF-LED aus InArray->szFBF
+int NewFBFStat2FBF(char* szFBF)//FBF-Led ArrFBFData -> szFBF fuer UGISBus
+{
+	int i;
+	char sp[3];
+
+	for (i=0; i<10; i++)
+	{
+		if (ArrFBFData[i].FBFInProcess & BMZ_Ugis)
+		{
+			if(UgisDeviceContent==1)//SH261111 gibt nur FATs = interessiert keinen
+			{
+				ArrFBFData[i].FBFInProcess = false;
+				SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, OFF);//unnoetig weil bereits=false?
+				return false;
+			}
+			szFBF[0] = 0x30 + i;
+			SplittByte(sp,ArrFBFData[i].FBFInElement);
+			memcpy(&szFBF[1],sp,2);
+			SplittByte(sp,ArrFBFData[i].FBFInState);
+			memcpy(&szFBF[3],sp,2);
+			SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, OFF);	// LED wird ueber UGISBus gesendet
+
+			if(ArrFBFData[i].FBFInElement==LED_Alarmierung)	StateAlerting=(zus_t)ArrFBFData[i].FBFInState;//SH251103
+
+			printDbgLedArr(DebugFrontendInfo, "DBG3828 idx =   NewFBFStat2RED : ", i, ArrFBFData[i].FBFInElement, ArrFBFData[i].FBFInState);
+			//CommTxString(COM1, "\tUGIS send LED->UGISBus:");CommTxChar(COM1,  ArrFBFData[i].FBFInElement);CommTxChar(COM1, ArrFBFData[i].FBFInState);//
+			return true;  // Neue Daten
+		}
+	}
+	return false;	  // Nichts neues
+}
+
+//-------------------------------------------------------------------------------------------------------------------------------------
+int NewStat4FBF(uint8_t* InElement, uint8_t* InState)	   // FBF Status (LED) Aus Array lesen zyklisch
+{
+	int i;
+
+	for (i=0; i<10; i++)
+	{
+		if (ArrFBFData[i].FBFInProcess & BMZ_Local)//SH250917 Bit zeigt nur dass noch nicht abgearbeitet(=LED geschaltet) siehe FBF2LedArr() immer gesetzt
+		{
+			//CommTxString(COM1, "\t NewStat4FBF() LED Arr->FT:");CommTxChar(COM1, ArrFBFData[i].FBFInElement+0x30);CommTxChar(COM1, ArrFBFData[i].FBFInState+0x30);//
+			*InElement = ArrFBFData[i].FBFInElement;
+			*InState = ArrFBFData[i].FBFInState;
+			SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Local, OFF);	// LED wird an FBF an diesem Geraet gesendet
+			//FBF-LEDs zwischengespeichert in StateFbfLed[]
+
+			if(ArrFBFData[i].FBFInElement==LED_Alarmierung){
+				StateAlerting=(zus_t)ArrFBFData[i].FBFInState;//SH251103
+				printDbgLevelFormat(DebugBmzIfInfo, "\n\n§ NewStat4FBF: Alarmierung empf: %x", StateAlerting);//
+			}
+
+			printDbgLedArr(DebugFrontendInfo, "DBG3826 idx =   NewStat4FBF    : ", i, *InElement, *InState);
+			return true;  // Neue Daten
+		}
+	}
+	return false;	  // Nichts neues
+}
+
+void SetFBFData(unsigned char t_Data[], char direction)
+{
+	//char i=0;//
+	char szFBF[8] = "       ";
+	memcpy(szFBF,&t_Data[10],7);   //
+	//printDbg("DBG2001 szFBF ",szFBF);
+	if (FBF2BMZ == direction)
+	{
+		//CommTxString(COM1,"\tszFBFTaste UGISBus->-Array:" );for(i=0;i<8;i++)CommTxChar(COM1,szFBF[i]);//
+//		printDbg("DBG2001 Command to BMZ  szFBF ",szFBF);
+
+		if (memcmp(szLastFbfCmd, szFBF, 7) == 0) {
+//			printDbg("DBG2002 Kommando schon in Arbeit szFBF ",szFBF);
+		} else {
+			memcpy(szLastFbfCmd, szFBF, 7);   //
+			UGIS_FBFCMD_Timeout = 100;				//DM ==> 1 Sekunde gesperrt
+			SetFBFCmd(szFBF);									//FBF-Tasten->Arr
+		}
+	}
+	else//BMZ2FBF
+	{
+		//CommTxString(COM1,"\t szFBFLED UGISBus->Array:" );for(char i=0;i<8;i++)CommTxChar(COM1,szFBF[i]);//
+		SetFBFStatus(szFBF);
+	}
+}
+
+
+void ProcessKeyLedBwa(void)//wenn ich==BWA: LEDs/Tasten die es bei BWA nicht gibt: immer aus bevor ausgerwertet SH260427
+{
+#ifdef deviceBWA
+	uint8_t i=0;
+
+	//Array heimlich durchsuchen: wenn LEDs/Tasten die es bei BWA nicht gibt an: ausschalten und als abgearbeitet.SH260618
+	for (i=0; i<10; i++)
+	{
+		if (ArrFBFData[i].FBFInState == tLED_ON)
+		{
+			switch(ArrFBFData[i].FBFInElement)
+			{
+				case LED_LoeschAnlage:
+				case LED_Akustik:
+				case LED_UE_Ab:
+				case LED_UE_Ausg:
+				case LED_Brandfall:
+				case LED_Key_UE_Ab:
+				case LED_Key_BF:
+														//CommTxString(COM1, "\t Hoppla LED:");CommTxChar(COM1,ArrFBFData[i].FBFInElement);//
+														printDbgLedArr(DebugFrontendDebug, "DBG3826 BF nicht vohandene LED schalten: ", i, ArrFBFData[i].FBFInElement, ArrFBFData[i].FBFInState);
+														ArrFBFData[i].FBFInState = tLED_OFF;//dieses hier SH260609
+														FBFLed2Arr(ArrFBFData[i].FBFInElement, tLED_OFF);	//In Array zu senden an alle(wird feststellen dass es schon gibt)
+														SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Local, OFF);	// abgearbeitet SH260618
+														//printDbgLevel(DebugFrontendDebug,"DBG3826 BF nicht vorhandene LED:", "led-name");
+														break;
+				//default: diese LEDs gibts: zu verarbeiten...
+			}
+		}
+		if (ArrFBFData[i].FBFOutState == T_DOWN)
+		{
+			switch(ArrFBFData[i].FBFOutElement)
+			{	//Taste gibts nicht:  Led in Taste aus, Taste loesen lokal und fu alle im Arr
+				case Taste_Brandfall:
+				case Taste_UE_Ab:
+				case Taste_UE_Pruefen: printDbgFbfArr(DebugFrontendDebug, "DBG3827 BF nicht vorhandene Taste: ", i, ArrFBFData[i].FBFOutElement, ArrFBFData[i].FBFOutState);//SH260618
+															//CommTxString(COM1, "\t Hoppla Taste:");CommTxChar(COM1,ArrFBFData[i].FBFOutElement);//
+															FBFLed2Arr(LED_Key_BF, tLED_OFF);FBFLed2Arr(LED_Key_UE_Ab, tLED_OFF);//led in Taste
+															ArrFBFData[i].FBFOutState = T_UP;//dieses hier SH260609
+															FBFTaste2Arr(ArrFBFData[i].FBFOutElement, T_UP);//fuer alle (noetig? da eigentlich sofort nach erkennen: reicht als abgearbeitet markieren)
+															break;
+				//default: diese Tasten gibts: zu verarbeiten...
+			}
+		}
+	}
+#endif
+}

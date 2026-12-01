@@ -1,0 +1,94 @@
+Idee:
+In anzeige.c werden Zustaende verwaltet. Ueber Funktionen werden Flags gesetzt, die den Zustand beeinflussen. Diese Flags bleiben bis zum naechsten Durchlauf gesetzt und werden anschliessend zurueckgesetzt.
+
+enum state {
+	none,
+	set,
+	reset,
+}
+
+enum cursor_time {
+	none,
+	cursor,
+	time,
+}
+
+enum special_state {
+	none, 
+	lampentest,
+	dispfatinformation,
+	contrast
+}
+
+enum scroll {
+	none,
+	up,
+	down,
+}
+
+enum switch_ebene {
+	none,
+	auto,
+	alarm,
+	abschaltung,
+	stoerung,
+	brandfallsteuerung,
+}
+
+Diese Flags sind:
+- enum state alarm
+- enum state stoerung
+- enum state abschaltung
+- enum state brandfallsteuerung
+- enum state leitungsstoerung_bmz
+- enum state leitungsstoerung_ugis
+- enum state smartryx_revision
+- enum state wartungsmodus
+- bool ruhetext_changed					// pruefen ob Ruhetext anders oder weg
+- enum cursor_time cursor_time
+- enum special_state special_state
+- enum scroll scroll
+- enum switch_ebene switch_ebene
+- bool summer_ab
+
+
+
+enum ebene {
+	ruhe,
+	alarm,
+	stoerung,
+	abschaltung,
+	history,
+	lampentest,
+	dispfatinformation,
+	contrast
+
+}
+
+struct lampentest {
+
+}
+
+struct show_meldungen {
+
+}
+
+enum lastline {
+	none = 0x00,									
+	cursor_time = 0x01,								// Prio 5
+	leitungsstoerung_bmz = 0x02,			// Prio 1
+	leitungsstoerung_ugis = 0x04,			// Prio 2
+	smartryx_revision = 0x08,					// Prio 3
+	wartungsmodus = 0x10,							// Prio 4
+}
+
+struct display_state {
+	enum ebene current_ebene,
+	enum cursor_time current_cursor_time,			// Im Ruhemodus: Cursor 
+	char *current_ruhetext,										// NULL oder Text
+	enum lastline lastline_flags,							// was wird in der letzten Zeile angezeigt?
+
+	
+	
+	
+}

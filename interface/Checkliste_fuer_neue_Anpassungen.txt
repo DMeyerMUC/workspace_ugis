@@ -1,0 +1,184 @@
+Wenn eine weitere Anpassung erstellt wird, bzw. eine vom SM3 uebernommen wird, sollte auf Folgendes geachtet werden:
+- Variablen "int" -> "short" oder "int16_t" !!
+- BMZ-Schnittstelle ist immer "com_t COM_BMZ=COM0;"
+- als BMZ2-Schnittstelle: COM2 statt COM4
+- struct stat Flag; -> struct statusFlag Flag;
+- struct    BMZF BmzF; ->
+- Auswahl BMZ-Schnittstelle: JP11 -> Syscon: cBmzIfDef
+- pragma section DeviceInfo ueberarbeiten
+- #ifdef FBF_B -> #ifdef deviceFBF_C
+- "FatHeader.cBMZAdr" -> "deviceConfig->cBmzAdr"
+- In InitBMZ() auch InitBMZInfo() aufrufen oder Anpassungsname->szBMZTyp kopiern - szAnpassung nicht beschreiben!!
+- if(TRACE) -> rausnehmen. Wird automatisch in Sende-/Empfangsroutinen gemacht.
+- if(!(CommIsEmpty(COM0))) ... c = CommGetChar(COM0); -> if(SCI_SUCCESS == R_SCI_Receive(SCI_CH_0_handle, &cEmpf, 1))
+- FBF aktiv JP11 ->  ersetzen DeviceContent ??
+- In der Anpassung moeglichst keine Syscon-Haken auswerten. Das sollte zentral geschehen.
+- HDTE/HDRE raus da in seriell geregelt
+- GetLinie5();GetMelder5_2(); => Format5_2() (bei GetMelder5_2 immer fuehrende Null?!)
+- MsgAdd() / DeleteMsg() nun 2.Parameter Herkunft: MsgAdd(BMZ_Meld, sSrcBmz);
+- AlarmReset()/StoerungReset() -> AlarmReset(cMyAdr)/StoerungReset(cMyAdr) (Paraameter: RedBusAdr)
+- Jede Meldung mit einem TimeStamp versehen. Entweder aus der Meldung oder den aktuellen TimeStamp des SM4.
+  MyMsg.TimeStamp = SetFatTime(sTime); => MyMsg.TimeStamp = GetUxTimeFromStr(sTime);//Msg in Pipeline
+- Wenn die Zentrale eine Uhrzeit sendet, jedes Mal die ueber SetTimeFromBMZ die Uhrzeit einstellen. Wenn die Uhrzeit von der Zentrale nicht uebernommen werden soll, wird das innerhalb dieser Funktion herausgefiltert.
+- FBF-Tasten verarbeiten: nicht direkt im Array(Process=false...) sondern immer Funktion if (true == NewFBF4BMZ(&OutElement, &OutState))... nutzen! (sonst Tasten nicht ueber RedBus!
+- LEDs von BMZ: nicht einzeln SetLed(...) sondern immer: FBFLed2Arr(LED_Akustik, tLED_ON);
+- Debugfunktionen ueberarbeitet(zusaetzlicher Parameter)
+- Alle 3Zeilen füllen wenn BMZ so viel Text sendet
+- pruefen ob Delay vor Antwort senden an BMZ noetig
+- Taste UEp nur T_DOWN in Array! -> falls BMZ T_UP benoetigt: nach Timer generieren und senden
+- Auch wenn keine FBF-Tasten genutzt NewFBF4BMZ() zyklisch aufrufen und zumindest Taste_Summer_Ab auswerten(andere werden zumindest als abgearbeitet markiert!)
+- Wenn BMZ sendet dass summer aus: FBFTaste2Arr(Taste_Summer_Ab, T_DOWN); summer_pressed();//fuer alle und lokal
+- Taste_Summer_Ab aus FBF-Arr auswerten und an BMZ senden wenn moeglich und in Syscon freigegeben
+
+Strings:
+--------
+Wenn Strings eingefuegt werden sollen, dann erstmal schauen, ob unter strings.h
+ein enstprechender String definiert ist. Das betrifft auch Strings fuer Meldergruppen
+bei Systemmeldungen. Falls ein String gesucht wird, der evtl. irgendwann nochmal benutzt wird,
+dann bitte neuen String in strings.h definieren. Wenn der String nur einmalig benutzt wird, dann 
+gerne auch.
+
+
+Zeit extrahieren:
+-----------------
+	char szBmzTime[20] = "01.01.1970 00:00:00";
+	char tmp[3]={0,0,0};
+	tmUnix_t uxTimestamp=0;
+
+	szBmzTime[0] = 0;
+	//Tag
+	itoa_0(sFlexTel.Tag, tmp, 2);
+	strcpy(szBmzTime, tmp);
+	strcat(szBmzTime, ".");
+	//Monat
+	itoa_0(sFlexTel.Mon, tmp, 2);
+	strcat(szBmzTime, tmp);
+	strcat(szBmzTime, ".");
+	//Jahr
+	strcat(szBmzTime, "20");	//Tausender und Hunderter fix - kommt nicht von BMZ
+	itoa_0(sFlexTel.Jahr, tmp, 2);
+	strcat(szBmzTime, tmp);
+	strcat(szBmzTime, " ");
+	//Std
+	itoa_0(sFlexTel.Std, tmp, 2);
+	strcat(szBmzTime, tmp);
+	strcat(szBmzTime, ":");
+	//Min
+	itoa_0(sFlexTel.Min, tmp, 2);
+	strcat(szBmzTime, tmp);
+	strcat(szBmzTime, ":00");//sec
+
+	Timestamp:
+	MyMsg.TimeStamp = GetUxTimeFromStr(szBmzTime);
+
+	Uhr stellen:
+	uxTimestamp = GetUxTimeFromStr(szBmzTime);
+	SetTimeFromBMZ(uxTimestamp);
+
+Meldung erstellen:
+------------------
+
+	uint8_t Meldernummer = 123;
+	Melder2Meldung(meldungs_ptr, Meldernummer);		// Nummer -> szMelder
+
+	
+Alle 3 Textzeilen
+-----------------
+	//GetLinie5(&BMZ_Meld);
+	//GetMelder5_2(&BMZ_Meld);
+	Format5_2(&BMZ_Meld);
+	fb20(BMZ_Meld.szText1);
+	BMZ_Meld.szText1[9] = '\0';
+
+	//P&P Text1
+	switch (BMZ_Meld.cModus & 0x4f)  //auch beim Reset wega ESPA, Drucker und CoKG
+	{
+		case SET_ALARM:
+						fb20(BMZ_Meld.szText1);//erste Zeile vorerst leer
+						break;
+		case SET_REVISION:
+						strcpy(&BMZ_Meld.szText1[9], (char *)s_revision_12[currentLanguage]);
+						break;
+		case SET_TECHALARM:	
+						strcpy(&BMZ_Meld.szText1[9], (char *)s_techalarm_12[currentLanguage]);
+						break;
+		case SET_VORALARM:
+						strcpy(&BMZ_Meld.szText1[9], (char *)s_voralarm_12[currentLanguage]);
+						break;
+		case SET_STOERUNG:
+						strcpy(&BMZ_Meld.szText1[9],get_s_stoerung(LEN_12, BMZSTOERUNG));
+						break;
+		case SET_ABSCHALTUNG:
+						strcpy(&BMZ_Meld.szText1[9], get_s_abschaltung(LEN_12));
+						break;
+	}//switch
+
+
+	//CommTxString(COM1, "\t\tText:");CommTxString(COM1, TelText);//
+	//CommTxString(COM1, "\tTxtLen:");CommTxChar(COM1,strlen(TelText));//
+
+	//weitere Texte
+	if(sysconpro_config.TexteNurInZeile2())//Nur Zeile2 Text
+	{
+		strncpy(BMZ_Meld.szText2, TelText, 20);
+		if(strlen(TelText)>20)strncpy(BMZ_Meld.szText3, &TelText[20], 20);
+	}
+	else//alle Zeilen
+	{
+		if(BMZ_Meld.cModus==SET_ALARM)
+		{
+			strncpy(&BMZ_Meld.szText1[9], TelText, 11);
+			if(strlen(TelText)>11)strncpy(BMZ_Meld.szText2, &TelText[11], 20);
+			if(strlen(TelText)>31)strncpy(BMZ_Meld.szText3, &TelText[31], 20);
+		}
+		else
+		{
+			strncpy(BMZ_Meld.szText2, TelText, 20);
+			if(strlen(TelText)>20)strncpy(BMZ_Meld.szText3, &TelText[20], 20);
+		}
+	}//else
+	fb20(BMZ_Meld.szText1);
+	fb20(BMZ_Meld.szText2);
+	fb20(BMZ_Meld.szText3);
+	  
+Umlaute -> ANSI
+---------------
+void ReplaceUmlautMyBmz(char *pCharOut,char *pCharIn, uint8_t Count)//Umlaute BMZ-> ANSI
+{
+	/*myBmz:
+	OE 0xZ1
+	oe 0xZ2
+	UE 0xZ3
+	ue 0xZ4
+	AE 0xZ5
+	ae 0xZ6
+	sz 0xZ7
+	*/
+	unsigned char i=0;
+	//CommTxString(COM1, "\tText to replace:");//
+	for(i=0;i<Count ;i++)
+	{
+		//CommTxChar(COM1, *pCharIn);//
+		switch(	*pCharIn)
+		{
+			case 0xZ1: 	*pCharOut=0xE4;	break;//ae=E4
+			case 0xZ2: 	*pCharOut=0xC4;	break;//AE=C4
+			case 0xZ3: 	*pCharOut=0xF6;	break;//oe=0xF6
+			case 0xZ4: 	*pCharOut=0xD6;	break;//OE=0xD6
+			case 0xZ5: 	*pCharOut=0xFC;	break;//ue=0xFC
+			case 0xZ6: 	*pCharOut=0xDC;	break;//UE=0xDC
+			case 0xZ7: 	*pCharOut=0xDF;	break;//sz=0xDF
+			default: 	if((*pCharIn > 0x7F) || (*pCharIn < 0x20) )  *pCharOut=0x20;//nicht darstellbare Zeichen auch franzoesisch/CZ/... TODO
+						else *pCharOut=*pCharIn;//alle anderen Zeichen lassen
+		}
+		pCharIn++;pCharOut++;
+	}
+}
+
+Brandwarnanlage
+---------------
+*in Init.h Zentrale hinzu dass: #define deviceBWA
+*extern uint8_t m_TimerBF_LedAkustikAb; //frontend.c
+*m_TimerBF_LedAkustikAb = SetTimer(2000, onTimerBF_LedAkustikAb);//wenn Akustik nur stumm schalten(bis next Alarm)
+Rest bereits automatisch:
+*Tasten/LEDs die es bei BWA nicht gibt werden geloescht: ProcessKeyLedBwa() //nur in Modul an BWA ausgefuehrt 
