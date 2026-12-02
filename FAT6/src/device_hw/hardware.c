@@ -18,6 +18,7 @@
 #include "display.h"
 #include "hardware.h"
 #include "fbf.h"
+#include "moduldata.h"
 
 //Shared
 #include "timer.h"
@@ -47,7 +48,7 @@ uint8_t T_FBF_BMZRUECK_DOWN = false, T_FBF_UUEPRUEFEN_DOWN = false;
 //uint8_t T_FBF_BRANDFALL_DOWN = false, T_FBF_AKUSTIKAB_DOWN = false, T_FBF_UUEAB_DOWN = false;//rastende Tasten
 //uint8_t isTasterBFSAbPressed, isTasterAkustikAbPressed, isTasterUEEAbPressed;//SH231223 rastende Tasten wie fromtends siehe fbf.c
 
-uint16_t sNewKeyS,sKeyOldS,sActKeyS,sKey2ProcessS,sSchalter;
+uint16_t sKeyOldS,sActKeyS,sKey2ProcessS,sSchalter;
 uint8_t PrellCountS, NewKeyS;
 
 uint16_t sKeyDebug;
@@ -281,7 +282,7 @@ void ReadTaster(void)//10ms in onTimerKeyboard()
 	sKey 	= ReadInputKey();//aktuell nicht entprellt
 	sKeyS = ReadInputKey();//nochmal??
 
-	sNewKey=0; sNewKeyS=0;
+	sNewKey=0;
 
 //---- Tasten die gedrueckt sind rausfiltern fuers Erste dann Sonderfunktionen
 
@@ -297,9 +298,6 @@ void ReadTaster(void)//10ms in onTimerKeyboard()
 	if(!(T_BLAETTERN_VOR & sKey))		T_BLAETTERN_VOR_DOWN = false;
 
 	if(!(T_FBF_BMZRUECK & sKey))		T_FBF_BMZRUECK_DOWN = false;
-	if(!(T_FBF_BRANDFALL & sKeyS))	isTasterBFSAbPressed=false;//T_FBF_BRANDFALL_DOWN = false; SH231223
-	if(!(T_FBF_AKUSTIKAB & sKeyS))	isTasterAkustikAbPressed=false;//T_FBF_AKUSTIKAB_DOWN = false;SH231223
-	if(!(T_FBF_UUEAB & sKeyS))			isTasterUEEAbPressed=false;//T_FBF_UUEAB_DOWN = false;SH231223
 
 	if(sKeyOld != sKey)
 	{
@@ -325,11 +323,10 @@ void ReadTaster(void)//10ms in onTimerKeyboard()
 		sKeyOldS = sKeyS;
 	}
 
-	if((PrellCountS == 6) && (sKeyS > 0))
+	if (PrellCountS == 6)
 	{
 		NewKeyS=0;
 		sActKeyS = sKeyS;
-		sNewKeyS = sActKeyS;
 	}
 	if(PrellCountS < 20)
 			PrellCountS++;
@@ -341,7 +338,7 @@ void onTimerKeyboard(void)//10ms
 
 	ReadTaster();
 	sKey=sNewKey;
-	sKeyS=sNewKeyS;
+	sKeyS=sActKeyS;
 
 //	if(!sKey && !sKeyS)
 //		return;
@@ -373,15 +370,6 @@ void onTimerKeyboard(void)//10ms
 
 	if(T_FBF_BMZRUECK_DOWN)	sKey &= ~T_FBF_BMZRUECK;
 	if(T_FBF_BMZRUECK & sKey)	T_FBF_BMZRUECK_DOWN = true;
-
-	if(isTasterBFSAbPressed)	sKeyS &= ~T_FBF_BRANDFALL;//SH231223 T_FBF_BRANDFALL_DOWN
-	if(T_FBF_BRANDFALL & sKeyS)	isTasterBFSAbPressed = true;
-
-	if(isTasterAkustikAbPressed)	sKeyS &= ~T_FBF_AKUSTIKAB;//SH231223 T_FBF_AKUSTIKAB_DOWN
-	if(T_FBF_AKUSTIKAB & sKeyS)	isTasterAkustikAbPressed = true;
-
-	if(isTasterUEEAbPressed)	sKeyS &= ~T_FBF_UUEAB;//SH231223 T_FBF_UUEAB_DOWN
-	if(T_FBF_UUEAB & sKeyS)	isTasterUEEAbPressed = true;
 
 //	if(sKey)
 		sKey2Process = sKey;
@@ -482,31 +470,26 @@ void ProcessKeyboard(void)						// in main()
 				t_blaettern_rueck();
 */
 			if(TASTE & T_FBF_BMZRUECK)
-				t_fbf_bmzrueck();
+				FbfButtonEvent(Taste_BMZ_Rueck, true);
 		}
 
 //---- FBF Taster, Schalter
+	static uint16_t previousInputs;
+	uint16_t currentInputs = sKey2ProcessS;
+	uint16_t changed = currentInputs ^ previousInputs;
+	previousInputs = currentInputs;
 
-	if(sKey2ProcessS)
-	{
-		TASTE = sKey2ProcessS;
-		sKey2ProcessS=0;
+	if (changed & currentInputs & T_FBF_BRANDFALL)
+		FbfButtonEvent(Taste_Brandfall, true);
+	if (changed & currentInputs & T_FBF_AKUSTIKAB)
+		FbfButtonEvent(Taste_Akustik, true);
+	if (changed & currentInputs & T_FBF_UUEAB)
+		FbfButtonEvent(Taste_UE_Ab, true);
+	if (changed & T_FBF_UUEPRUEFEN)
+		FbfButtonEvent(Taste_UE_Pruefen, (currentInputs & T_FBF_UUEPRUEFEN) != 0);
 
-		if(TASTE & T_FBF_BRANDFALL)
-			t_fbf_brandfall();
-
-		if(TASTE & T_FBF_AKUSTIKAB)
-			t_fbf_akustikab();
-
-		if(TASTE & T_FBF_UUEAB)
-			t_fbf_uueab();
-
-		if(TASTE & T_FBF_UUEPRUEFEN) if(!(sSchalter & T_FBF_UUEPRUEFEN))	// ON
-			t_fbf_uuepruefen_on();
-
-		if(!(TASTE & T_FBF_UUEPRUEFEN)) if(sSchalter & T_FBF_UUEPRUEFEN)	// OFF
-			t_fbf_uuepruefen_off();
-
+	if (changed) {
+		TASTE = currentInputs;
 //---- other INPUTS
 
 		if(TASTE & SVER) if(!(sSchalter & SVER))								// ON Red Spg. Eingang

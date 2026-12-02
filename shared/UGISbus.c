@@ -888,29 +888,10 @@ void processStatusInfo(unsigned char UnitAdr, unsigned char Status, unsigned cha
 void InitRequest(uint8_t cResetAdr)   //diese Adr hat neu gestartet: = Update Anforderung SH260807 ueberarbeitet
 {
 	MELDUNG_T *AktMeldung;
+	ResetFbfKeySource(cResetAdr);
 	//UpDateAddress = UgisRxData.cDevSource;
 	printDbgLevelInt(DebugUGISInfo, "DBG2029 Device Init request adress", cResetAdr, 3);
 	printDbgLevelInt(DebugUGISInfo, "DBG2010 My Adress", cMyAdr, 3);
-#ifndef deviceFAT6//SH260928 zusammengefasst
-	//anderer Slave neu gestartet: (LEDs hat auch jeder in seinem DataFlash, LEDs in Tasten: =eingerastet)-> Master sendet nochmal = hat mehr Recht
-		if(cMyAdr==1)//nur Master sendet nochmal
-		{
-			//CommTxString(COM1, "\t\tIch bin Master: LEDs neu senden aus StateFbfLed[]:");CommTxArr(COM1,StateFbfLed,LED_FBF_MAX);//
-			//aus Zwischenspeicher StateFbfLed[] -> alle LEDs als neu in Arr -> (selber nochmal schalten=sinnlos) und in UGIS verteilen
-			for(uint8_t i=LED_FBF_KeyAkustik;i<=LED_FBF_MAX;i++)//nicht Zusatz-LEDs FAT?! TODO: Array erweitern!
-			{
-				//SH261102 ich schcke nur ON und SOFORT_AUS -> falls Timer läuft schickt dieser dann SOFORT_AUS (Timer start in jedem Geraet in FBFLed2Arr()
-				if(i==LED_FBF_BMZrueck)
-				{
-					//CommTxString(COM1, " InitRequest() BMZr=");//
-					if(StateFbfLed[i]==tLED_ON)//Timer start in jedem Geraet in FBFLed2Arr()
-						FBFLed2Arr(i, StateFbfLed[i] );
-					//else: LED=OFF in StateFbfLed[] erst wenn Timer abgelaufen
-				}
-				else FBFLed2Arr(i, StateFbfLed[i] );// (Element, State) auch im Bus verteilen
-			}
-		}
-#endif//FAT6: EOL
 	if (devOperatingMode == opOnlySlave)   //DM260826 Ein Slave hat keine Meldungen die er übertragen kann
 		return;
 
@@ -1036,7 +1017,8 @@ void auswertData(unsigned char RedNr) {
 	if (UgisRxData.cToken == T_FBFSTAT )		// FBF Status Information ueber UGISBus erhalten
 	{
 		//CommTxString(COM1, "\tNewFBFState erhalten:");//
-		SetFBFData(COM_Data[RedNr].t_Data, BMZ2FBF);
+		if (myDataLength >= 17)
+			ReceiveUgisLedStatus(COM_Data[RedNr].t_Data);
 	}
 
 	if (UgisRxData.cToken == T_HB) {
@@ -1055,33 +1037,12 @@ void auswertData(unsigned char RedNr) {
 			b7 = COM_Data[RedNr].t_Data[18];
 			b8 = COM_Data[RedNr].t_Data[19];
 		}
-		// Zwei Heartbeat-Bytes enthalten den FBF-LED-Zustand (Bit n = LED n).
-		if (myDataLength > 21) {
-			static const char * const fbfLedNames[LED_FBF_MAX + 1] = {
-				"Betrieb",
-				"Loeschanlage ausgeloest",
-				"Akustik ab",
-				"UeE ab",
-				"UeE ausgeloest",
-				"Brandfall ab",
-				"BMZ Rueckstellen",
-				"Taste Akustik ab",
-				"Taste UeE ab",
-				"Taste Brandfall ab",
-				"unbenutzt"
-			};
-			uint16_t ledBits = (uint16_t)COM_Data[RedNr].t_Data[20]
-				| ((uint16_t)COM_Data[RedNr].t_Data[21] << 8);
-//printDbgHex("TRC1001 auswertData LED  ", StateFbfLed[6]);
-			for (uint8_t led = LED_FBF_KeyAkustik; led <= LED_FBF_MAX; led++) {
-				uint8_t ledState = (ledBits & ((uint16_t)1u << led)) ? tLED_ON : tLED_OFF;
-				if (StateFbfLed[led] != ledState) {
-//					printDbgLevelFormat(DebugFrontendDebug, "DBG1065 Heartbeat setzt FBF-LED %s auf %s    Nr %d \n", fbfLedNames[led], ledState == tLED_ON ? "ON" : "OFF", led);
-					printDbgFormat("DBG1065 Heartbeat setzt FBF-LED Nr %d   %s  auf %s\n", led,  fbfLedNames[led], ledState == tLED_ON ? "ON" : "OFF");
-					FBF2LedArr(led, ledState, false);
-//printDbgHex("TRC1002 auswertData LED  ", StateFbfLed[6]);
-				}
-			}
+		if (UgisRxData.cDevSource == 1 && cMyAdr != 1 &&
+		    myDataLength >= 22 + 2 * FBF_HEARTBEAT_LED_COUNT) {
+			ReceiveFbfHeartbeatLeds(COM_Data[RedNr].t_Data + 22);
+			if (UgisRxData.cDevTarget == cMyAdr &&
+			    myDataLength >= 26 + 2 * FBF_HEARTBEAT_LED_COUNT)
+				ReceiveFbfKeyAck(COM_Data[RedNr].t_Data + 22 + 2 * FBF_HEARTBEAT_LED_COUNT);
 		}
 		chk4Reset(UgisRxData.cDevSource, b1, b2, b3, b4, b5, b6, b7, b8);  //DM230730
 		if ((SM4_DevTyp == T_Slave  ) && (SM4_DevStatus == T_Master )) {
@@ -1214,7 +1175,7 @@ int NewFBFCmd()			//  FBF Kommand ueber UGISBus weiterleiten
 	if (NewFBFCmd2BMZ(szFBF))
 	{
 		//CommTxString(COM1, "\t UGIS-Bus: FBF-Taste weiterleiten ");//
-		InitUgisMsg(&NewUgisMsg, TargetAddresses);
+		InitUgisMsg(&NewUgisMsg, szFBF[0] == 'K' ? 1u : TargetAddresses);
 		NewUgisMsg.cToken = T_FBFCMD;
 		strcpy(NewUgisMsg.szFbfData, szFBF);
 		memcpy(&UgisMsgData, &NewUgisMsg, sizeof(struct sUGISMsg));
@@ -1603,8 +1564,16 @@ void Get_HB(unsigned char Target) {
 	MessageToSend[DataLenght] = getByte(deviceArr[cMyAdr].devAnz_ELSE); DataLenght++;  //DM261020  plus 2 Byte FBF Status
 	MessageToSend[DataLenght] = (uint8_t)(StateFbfLedBits & 0x00FF); DataLenght++;
 	MessageToSend[DataLenght] = (uint8_t)(StateFbfLedBits >> 8); DataLenght++;
-//	MessageToSend[DataLenght] = 0x31;							  DataLenght++;   // FBF_LEDs 1 .. 8
-//	MessageToSend[DataLenght] = 0x32;							  DataLenght++;   // FBF_LEDs 9 .. 16
+	if (cMyAdr == 1 && MessageToSend[3] == T_HB) {
+		char value[3];
+		for (uint8_t i = 0; i < FBF_HEARTBEAT_LED_COUNT; ++i) {
+			SplittByte(value, StateFbfLed[FbfHeartbeatLedIds[i]]);
+			memcpy(MessageToSend + DataLenght, value, 2);
+			DataLenght += 2;
+		}
+		WriteFbfKeyAck(MessageToSend + DataLenght, Target);
+		DataLenght += 4;
+	}
 	MessageToSend[DataLenght] = 0x03;
 	MessageToSend[1] = DataLenght;
 }
@@ -1960,7 +1929,7 @@ void Send_FBFLED(char *szFBF) //  FBF LED Status via UGISBus an Geraete senden
 
 bool retFbfCmd() {							// Return FBF Command FBF Kommando existiert dann senden
 	char szFBF[8] = "       ";    // 1Byte Array Nr,  2 Byte Element Nr, 2 Byte Element Zustand, 2 Byte Frei (evt. Adresse )
-	if (NewFBFCmd2BMZ(szFBF)) {
+	if (UgisRxData.cDevSource == 1 && NewFBFCmd2BMZ(szFBF)) {
 		printDbgLevel(DebugUGISInfo, "INF2141 FBF Cmd szFBF",szFBF);
 		Send_FBFCMD(szFBF);
 		return true;
@@ -2632,7 +2601,12 @@ void RED_auswerten(unsigned char RedNr, unsigned char cs) {
 	{
 		printDbgLevel(DebugUGISInfo, "§ DBG3500 RED_auswerten FBF2BMZ ", "");
 		//CommTxString(COM1, "\tUGISBus FBF-Taste empfangen ");//
-		SetFBFData(COM_Data[RedNr].t_Data, FBF2BMZ);
+		if (COM_Data[RedNr].ti >= 17) {
+			if (COM_Data[RedNr].t_Data[10] != 'K')
+				SetFBFData(COM_Data[RedNr].t_Data, FBF2BMZ);
+			else if (cMyAdr == 1 && UgisRxData.cDevTarget == 1)
+				ReceiveFbfKey(COM_Data[RedNr].t_Data + 10, sourceId);
+		}
 	}
 
 	auswertData(RedNr);						// DM230907 Jedes Telegramm auswerten
@@ -2777,6 +2751,13 @@ void ProcessUGISBus(void)			// Hauptroutine
 	ser_RED_auswerten(1);
 	if ((Adr_Chk_OK) && (!AdrChkRunning)) // During Address Check or on Address Error NO TRANSMISSION
 	{
+		if (cMyAdr == 1) {
+			const uint8_t bothChannels = RelErrUGISA | RelErrUGISB;
+			for (uint8_t source = 2; source < sizeof(deviceArr) / sizeof(deviceArr[0]); ++source) {
+				if ((deviceArr[source].State & bothChannels) == bothChannels)
+					ReleaseFbfTestFrom(source);
+			}
+		}
 		TransmitRED();
 		ProcessFurtherAction();
 	}

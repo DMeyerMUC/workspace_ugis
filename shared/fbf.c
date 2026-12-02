@@ -32,15 +32,16 @@ uint8_t m_TimerFBF15Min = 0x0;//MS
 uint8_t FBF_15Min_aktiv = false;//SH230127
 uint8_t isTasterBFSAbPressed=0, isTasterAkustikAbPressed=0, isTasterUEEAbPressed=0, isTasterUepPressed=0;//SH231223 rastende Tasten FAT6 und fromtends siehe fbf_ft.c bzw. hardware.c bei FAT6; SH260112 aus UEP
 uint8_t StateUE=0;//SH260707 Status UE: 0=ein; 1=aus von FBF; 2=aus von BMZ  //auch kein UEp wenn von BMZ abgeschaltet SH260707
-uint8_t StateFbfLed[LED_FBF_MAX+1]={0,0,0,0,0,0,0,0,0,0,0}; //SH260717 alle aktuellen FBF-Leds(moduldata.h!!):in Flash ablegen zur Wiederherstellung und als Update an neu gestartete Slaves(unabh. ob FT angeschlossen)
+uint8_t StateFbfLed[LED_MAX+1]={0,0,0,0,0,0,0,0,0,0,0}; //SH260717 alle aktuellen FBF-Leds(moduldata.h!!):in Flash ablegen zur Wiederherstellung und als Update an neu gestartete Slaves(unabh. ob FT angeschlossen)
 uint16_t StateFbfLedBits=0; // Bit n entspricht LED n; 1=tLED_ON, 0=tLED_OFF
 
 void StateFbfLedSet(uint8_t led, uint8_t state)
 {
 	uint16_t mask;
-	if(led > LED_FBF_MAX) return;
-	mask = (uint16_t)1u << led;
+	if (led > LED_MAX) return;
 	StateFbfLed[led] = state;
+	if (led > LED_FBF_MAX) return;
+	mask = (uint16_t)1u << led;
 	if(state == tLED_ON) StateFbfLedBits |= mask;
 	else StateFbfLedBits &= (uint16_t)~mask;
 }
@@ -54,7 +55,8 @@ void onTimerFBF15Min(void)//nach 15min aufgerufen oder wenn Taste"BMZ ruecks" am
 {
 	StoppTimer(m_TimerFBF15Min);
 	FBF_15Min_aktiv = false;
-	StateFbfLedSet(LED_BMZ_Rueck,tLED_OFF);//SH261102
+	if (!FbfIsController())
+		return;
 	//CommTxString(COM1, "\tonTimerFBF15Min AL:");CommTxChar(COM1, MsgAnz_AL);//CommTxChar(COM1, MsgAnz_ALL);CommTxChar(COM1, &AnfangAlarm);//
 	if (MsgAnz_AL==0) //BMZ schon rueckgesetzt
 	{
@@ -174,6 +176,10 @@ void ProcessFBF6(void)//nur FAT6 - andere in frontend.c
 		switch (InElement)
 		{
 		case LED_BMZ_Rueck:  			 	// LED BMZ Rueckstellen akt Zustand in cLFBmzruec
+			if (!FbfIsController()) {
+				SetLed(LED_FBF_BMZrueck, InState == tLED_RESET_NO_TIMER ? tLED_OFF : (zus_t)InState);
+				break;
+			}
 			if (InState == tLED_ON)  	// LED einschalten
 			{
 				//CommTxString(COM1, "\tProcessFBF6() Arr soll an: ");//

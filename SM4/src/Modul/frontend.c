@@ -1703,6 +1703,11 @@ void Process_FBF_LED(void) {
 				FT_Set_LED(devFBF_FT, LED_FBF_BFSab, z_InState);
 				break;
 			case LED_BMZ_Rueck://hier Schalten(Timer start/stop zur Sicherheit - eigentlich wenn LED in ArrFBF[])
+				if (!FbfIsController()) {
+					FT_Set_LED(devFBF_FT, LED_FBF_BMZrueck,
+						z_InState == tLED_RESET_NO_TIMER ? tLED_OFF : z_InState);
+					break;
+				}
 				if (z_InState == tLED_ON) //einschalten
 				{
 					//CommTxString(COM1, "\t BMZr: ON");//
@@ -1927,6 +1932,11 @@ void Process_FATFBF_LED(void) { //wenn myDisplay==FAT und myKeyboard==FBF
 				FT_Set_LED(devFBF_FT, LED_FBF_BFSab, z_InState);
 				break;
 			case LED_BMZ_Rueck://hier Schalten(Timer start/stop zur Sicherheit - eigentlich wenn LED in ArrFBF[])
+				if (!FbfIsController()) {
+					FT_Set_LED(devFBF_FT, LED_FBF_BMZrueck,
+						z_InState == tLED_RESET_NO_TIMER ? tLED_OFF : z_InState);
+					break;
+				}
 				if (z_InState == tLED_ON) //einschalten
 				{
 					FT_Set_LED(devFBF_FT, LED_FBF_BMZrueck, tLED_ON);

@@ -18,7 +18,7 @@ extern uint8_t StateUE;//SH260707 Status UE: 0=ein; 1=aus von FBF; 2=aus von BMZ
 
 	extern uint8_t m_TimerFBF15Min;//
 	extern uint8_t FBF_15Min_aktiv;//SH230127
-	extern uint8_t StateFbfLed[11]; //SH260717 alle aktuellen FBF-Leds:in Flash ablegen zur Wiederherstellung und als Update an neu gestartete Slaves(unabh. ob FT angeschlossen)
+	extern uint8_t StateFbfLed[]; //SH260717 alle aktuellen FBF-Leds:in Flash ablegen zur Wiederherstellung und als Update an neu gestartete Slaves(unabh. ob FT angeschlossen)
 	extern uint16_t StateFbfLedBits; // Bit 0..10: LED OFF/ON, wird aus StateFbfLed[] abgeleitet
 	extern void StateFbfLedSet(uint8_t led, uint8_t state);
 #ifdef deviceFAT6

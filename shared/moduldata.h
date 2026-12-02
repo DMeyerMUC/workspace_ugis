@@ -168,6 +168,17 @@ extern volatile bool is_FK2SV_on;//SH250728
 
 extern void InitFBFData();								// FBF Daten Initialisieren
 
+#define FBF_HEARTBEAT_LED_COUNT 15
+extern const uint8_t FbfHeartbeatLedIds[FBF_HEARTBEAT_LED_COUNT];
+void ReceiveFbfHeartbeatLeds(const unsigned char *data);
+void ReceiveUgisLedStatus(unsigned char *data);
+bool FbfIsController(void);
+void FbfButtonEvent(uint8_t key, uint8_t pressed);
+void ReceiveFbfKey(const unsigned char *data, uint8_t source);
+void ResetFbfKeySource(uint8_t source);
+void ReleaseFbfTestFrom(uint8_t source);
+void WriteFbfKeyAck(unsigned char *data, uint8_t target);
+void ReceiveFbfKeyAck(const unsigned char *data);
 extern void FBFTaste2Arr(uint8_t OutElement, uint8_t OutState); 	// FBF Taste in Arr  Nur FAT6  ==> tastenfunktionen.c
 extern void SetFBFCmd(char* szFBF);				// Taste ueber UGISBus erhalten   Nur SM4 ==> UGISBus.c via SetFBFData
 extern int NewFBFCmd2BMZ(char* szFBF);		// Send FBFCmd to BMZ   via UGISBus	(FBF on SM3 / FAT)

@@ -110,7 +110,7 @@ void Keyboard_FBF_C(uint8_t cTaste, uint8_t cState)//SH211222 hinzu Angesprungen
 				break;
 		}
 		NO_INTERRUPTS {
-			ft.tasten[devFBF_C][cTaste] = NOT_PRESSED;		// bearbeitet -> tastendruck ruecksetzen
+			ft.tasten[devFBF_C][cTaste] = cState ? PRESSED : NOT_PRESSED;
 		}
 	}
 

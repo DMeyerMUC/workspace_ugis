@@ -24,6 +24,7 @@
 #include "moduldata.h"
 #include "fbf.h"//SH241212 isTasterXxxPressed
 #include "timer.h"
+#include "UGISbus.h"
 //device_HW
 #include "hardware.h"
 #ifndef deviceFAT6
@@ -136,9 +137,26 @@ void printDbgFbfArr(t_DebugLevel level, char *VName, int i, uint8_t myElement, u
 	printDbgLevel(level, dbgStr,dbgVal);
 }
 
+static bool FbfCentralKey(uint8_t key)
+{
+	switch (key) {
+	case Taste_Akustik:
+	case Taste_UE_Ab:
+	case Taste_Brandfall:
+	case Taste_BMZ_Rueck:
+	case Taste_UE_Pruefen:
+	case Taste_Alarmierung_Ab:
+		return true;
+	default:
+		return false;
+	}
+}
+
 void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed)  // Taste in das Array eintragen  toRed = false wenn die Taste ueber UGISBus kommt (sonst LOOP)
 {																																			// FBF Taste ==> deviceA ==> UGISBus ==> deviceB ==> BMZ
-	int i;																															// FBF Taste ==> deviceA ==> BMZ
+	int i;
+	if (FbfCentralKey(OutElement) && !FbfIsController())
+		return;																															// FBF Taste ==> deviceA ==> BMZ
 
 	if(OutElement== Taste_UE_Ab)//SH260707
 	{
@@ -149,18 +167,21 @@ void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed)  // Taste i
 	//CommTxString(COM1, "\tFBFKey2Arr Taste->Arr:");CommTxChar(COM1, OutElement);CommTxChar(COM1, OutState);//
 	// Wenn FBF Befehl schon im Puffer, dann diesen updaten
 	for(i=0; i<10; i++)
-		if ((true == ArrFBFData[i].FBFOutProcess) && (ArrFBFData[i].FBFOutElement == OutElement) )//&& (ArrFBFData[i].FBFOutState == OutState))
+		if (OutElement != Taste_UE_Pruefen && (true == ArrFBFData[i].FBFOutProcess) && (ArrFBFData[i].FBFOutElement == OutElement) )//&& (ArrFBFData[i].FBFOutState == OutState))
 		{
 			printDbgLevel(DebugInternalWarning, "Dbg9402 Warning FBFTaste2Arr ","Meldung ist schon/noch im Speicher");//DebugFrontendError->InternalWarning weil auch hier Taste aus UGISBus
 			ArrFBFData[i].FBFOutState = OutState;//SH241212 nicht beide Status ablegen nur den überschreiben
 			if (sysconpro_config.BMZSchnittstelleAktiv())	SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Local, ON);	//SH260928
-			if ((toRed == true) && sysconpro_config.UGISBusAktiv()) SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, ON);	//SH260928
+			if ((toRed == true) && !FbfCentralKey(OutElement) && sysconpro_config.UGISBusAktiv()) SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, ON);	//SH260928
 			FbfRasterSichern(OutElement,OutState);
 			//CommTxString(COM1, "***schon drin");//
 			return;
 		}
-	//FBF Befehl in den naechsten freien Puffer schreiben
-	for(i=0; i<10; i++)
+	// Append at the end of the pending BMZ commands.
+	i = 10;
+	while (i > 0 && !ArrFBFData[i - 1].FBFOutProcess)
+		--i;
+	for (; i < 10; ++i)
 		if (false == ArrFBFData[i].FBFOutProcess)
 		{
 			ArrFBFData[i].FBFOutElement = OutElement;
@@ -169,7 +190,7 @@ void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed)  // Taste i
 //			ArrFBFData[i].FBFOutProcess = true;
 //			if (sysconpro_config.BMZSchnittstelleAktiv())			// BMZ an diesem Geraet SH250821 raus: nun immer FBF-Arr abrufen wegen SummerAb
 			SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Local, ON);	  // Taste wird an BMZ an diesem Geraet gesendet: Platz besetzt
-			if ((toRed == true) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus Taste wird weitergereicht
+			if ((toRed == true) && !FbfCentralKey(OutElement) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus Taste wird weitergereicht
 				SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, ON);	    // Taste wird ueber UGISBus weitergereicht
 			FbfRasterSichern(OutElement,OutState);
 			//CommTxString(COM1, " an Platz,Process:");CommTxChar(COM1, i);CommTxChar(COM1, ArrFBFData[i].FBFOutProcess);//
@@ -182,9 +203,159 @@ void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed)  // Taste i
 }
 
 
-void FBFTaste2Arr(uint8_t OutElement, uint8_t OutState)
+#define FBF_PRESS_EVENT 0x80u
+#define FBF_BUS_QUEUE_SIZE 16u
+
+static struct {
+	uint8_t key;
+	uint8_t state;
+	uint8_t sequence;
+} fbfBusQueue[FBF_BUS_QUEUE_SIZE];
+static uint8_t fbfBusRead, fbfBusWrite, fbfBusSequence;
+static uint8_t fbfLastSequence[33];
+static uint8_t fbfSequenceSeen[33];
+static uint8_t fbfTestSource;
+
+bool FbfIsController(void)
 {
-	FBFKey2Arr(OutElement, OutState, true);  // In Array eintragen und ueber UGISBus senden
+#ifdef BMZ_AlterRedBus
+	return true;
+#else
+	return !sysconpro_config.UGISBusAktiv() || cMyAdr == 1;
+#endif
+}
+
+static void ProcessFbfKey(uint8_t key, uint8_t state, uint8_t source)
+{
+	uint8_t led;
+	switch (key) {
+	case FBF_PRESS_EVENT | Taste_Akustik:
+		led = LED_Key_AK;
+		state = !isTasterAkustikAbPressed;
+		break;
+	case FBF_PRESS_EVENT | Taste_UE_Ab:
+		led = LED_Key_UE_Ab;
+		state = !isTasterUEEAbPressed;
+		break;
+	case FBF_PRESS_EVENT | Taste_Brandfall:
+		led = LED_Key_BF;
+		state = !isTasterBFSAbPressed;
+		break;
+	default:
+		if (key & FBF_PRESS_EVENT)
+			return;
+		if (key == Taste_UE_Pruefen) {
+			if (state == T_DOWN && ((StateUE & 0x03) || isTasterUepPressed))
+				return;
+			if (state == T_UP && (!isTasterUepPressed || fbfTestSource != source))
+				return;
+			if (ArrFBFData[9].FBFOutProcess)
+				return;
+			fbfTestSource = state == T_DOWN ? source : 0;
+		}
+		if (key == Taste_BMZ_Rueck && state == T_DOWN)
+			FBFLed2Arr(LED_BMZ_Rueck, tLED_RESET_NO_TIMER);
+		FBFKey2Arr(key, state, false);
+		return;
+	}
+	if (ArrFBFData[9].FBFOutProcess)
+		return;
+	FBFKey2Arr(key & ~FBF_PRESS_EVENT, state, false);
+	FBFLed2Arr(led, state == T_DOWN ? tLED_ON : tLED_OFF);
+}
+
+void FBFTaste2Arr(uint8_t key, uint8_t state)
+{
+	uint8_t next;
+	if (!FbfCentralKey(key & ~FBF_PRESS_EVENT)) {
+		FBFKey2Arr(key, state, true);
+		return;
+	}
+	if (FbfIsController()) {
+		ProcessFbfKey(key, state, 1);
+		return;
+	}
+	next = (fbfBusWrite + 1u) % FBF_BUS_QUEUE_SIZE;
+	if (next == fbfBusRead) {
+		printDbgLevel(DebugError, "FBF", "Tastenpuffer zum UGIS-Bus voll");
+		return;
+	}
+	fbfBusQueue[fbfBusWrite].key = key;
+	fbfBusQueue[fbfBusWrite].state = state;
+	fbfBusQueue[fbfBusWrite].sequence = ++fbfBusSequence;
+	fbfBusWrite = next;
+}
+
+void FbfButtonEvent(uint8_t key, uint8_t pressed)
+{
+	if (key == Taste_UE_Pruefen)
+		FBFTaste2Arr(key, pressed ? T_DOWN : T_UP);
+	else if (pressed) {
+		if (key == Taste_Akustik || key == Taste_UE_Ab || key == Taste_Brandfall)
+			key |= FBF_PRESS_EVENT;
+		FBFTaste2Arr(key, T_DOWN);
+	}
+}
+
+void ReleaseFbfTestFrom(uint8_t source)
+{
+	if (source > 1 && source == fbfTestSource)
+		ProcessFbfKey(Taste_UE_Pruefen, T_UP, source);
+}
+
+void ResetFbfKeySource(uint8_t source)
+{
+	if (source < sizeof(fbfSequenceSeen))
+		fbfSequenceSeen[source] = false;
+	ReleaseFbfTestFrom(source);
+}
+
+void WriteFbfKeyAck(unsigned char *data, uint8_t target)
+{
+	char value[3];
+	bool received = target < sizeof(fbfSequenceSeen) && fbfSequenceSeen[target];
+	SplittByte(value, received);
+	memcpy(data, value, 2);
+	SplittByte(value, received ? fbfLastSequence[target] : 0);
+	memcpy(data + 2, value, 2);
+}
+
+void ReceiveFbfKeyAck(const unsigned char *data)
+{
+	char value[3] = {0, 0, 0};
+	if (fbfBusRead == fbfBusWrite)
+		return;
+	memcpy(value, data, 2);
+	if (!BuildByte(value))
+		return;
+	memcpy(value, data + 2, 2);
+	if ((uint8_t)BuildByte(value) == fbfBusQueue[fbfBusRead].sequence)
+		fbfBusRead = (fbfBusRead + 1u) % FBF_BUS_QUEUE_SIZE;
+}
+
+void ReceiveFbfKey(const unsigned char *data, uint8_t source)
+{
+	uint8_t sequence;
+	char value[3] = {0, 0, 0};
+	if (!FbfIsController() || data[0] != 'K' || source == 0 ||
+	    source >= sizeof(fbfSequenceSeen))
+		return;
+
+	memcpy(value, data + 5, 2);
+	sequence = BuildByte(value);
+	if (fbfSequenceSeen[source] && fbfLastSequence[source] == sequence)
+		return;
+	if (ArrFBFData[9].FBFOutProcess)
+		return;
+	memcpy(value, data + 1, 2);
+	uint8_t key = BuildByte(value);
+	memcpy(value, data + 3, 2);
+	uint8_t state = BuildByte(value);
+	if (!FbfCentralKey(key & ~FBF_PRESS_EVENT) || (state != T_DOWN && state != T_UP))
+		return;
+	ProcessFbfKey(key, state, source);
+	fbfSequenceSeen[source] = true;
+	fbfLastSequence[source] = sequence;
 }
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -199,48 +370,47 @@ void SetFBFCmd(char* szFBF)   				//  Taste ueber UGISBus erhalten
 	memcpy(sp,&szFBF[3],2);  
 	OutState = BuildByte(sp);
 	//CommTxString(COM1, "\t\treceive Taste szFBF->Arr:");CommTxChar(COM1, OutElement);CommTxChar(COM1, OutState);//
-	FBFKey2Arr(OutElement, OutState, false);  // Ueber UGISBus gekommen, also nicht wieder zuruecksenden
+	if (!FbfCentralKey(OutElement))
+		FBFKey2Arr(OutElement, OutState, false);
 }
 
-int NewFBFCmd2BMZ(char* szFBF)						//  pruefen ob was zu senden   FBF-Arr  ==> UGISBus.c
+static int NewLegacyBusCmd(char *data)
 {
-	int i;
-	char sp[3];
-	for (i=0; i<10; i++)
-	{
-		if (ArrFBFData[i].FBFOutProcess & BMZ_Ugis)
-		{
-			if(UgisDeviceContent==1)//SH261111 gibt nur FATs = interessiert keinen
-			{
-				ArrFBFData[i].FBFOutProcess = false;
-				SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, OFF);//unnoetig weil bereits=false?
-				return false;
-			}
-
-			szFBF[0] = 0x30 + i;
-			SplittByte(sp,ArrFBFData[i].FBFOutElement);
-			memcpy(&szFBF[1],sp,2);
-			SplittByte(sp,ArrFBFData[i].FBFOutState);
-			memcpy(&szFBF[3],sp,2);
-
-			if(ArrFBFData[i].FBFOutElement==Taste_Akustik) isTasterAkustikAbPressed = ArrFBFData[i].FBFOutState;//SH251103
-			//FbfRasterSichern(ArrFBFData[i].FBFOutElement, ArrFBFData[i].FBFOutState);//SH260112 nicht nur Akustik ab
-			//CommTxString(COM1, "\tNewFBFCmd2BMZ():");CommTxChar(COM1,ArrFBFData[i].FBFOutElement );CommTxChar(COM1,ArrFBFData[i].FBFOutState );//
-			//#ifdef deviceBWA //SH260609 m_TimerBF_LedAkustikAb raus: nur in Anpassung			printDbgFbfArr(DebugInternalInfo, "DBG3821 idx =   NewFBFRed2BMZ  : ", i, ArrFBFData[i].FBFOutElement, ArrFBFData[i].FBFOutState);
-
-			if (ArrFBFData[i].FBFTransmitionCount > 0)
-			{
-				ArrFBFData[i].FBFTransmitionCount--;
-			  if (ArrFBFData[i].FBFTransmitionCount == 0)
-			  {
-			  	ArrFBFData[i].FBFOutProcess = false;
-			    SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, OFF);//unnoetig weil bereits=false?
-			  }
-			}
-			return true;  // Neue Daten
+	char value[3];
+	for (uint8_t i = 0; i < 10; ++i) {
+		sFBF_t *entry = &ArrFBFData[i];
+		if (!(entry->FBFOutProcess & BMZ_Ugis))
+			continue;
+		if (FbfCentralKey(entry->FBFOutElement) || UgisDeviceContent == 1) {
+			SetByte(&entry->FBFOutProcess, BMZ_Ugis, OFF);
+			continue;
 		}
+		data[0] = '0' + i;
+		SplittByte(value, entry->FBFOutElement);
+		memcpy(data + 1, value, 2);
+		SplittByte(value, entry->FBFOutState);
+		memcpy(data + 3, value, 2);
+		if (--entry->FBFTransmitionCount == 0)
+			SetByte(&entry->FBFOutProcess, BMZ_Ugis, OFF);
+		return true;
 	}
-	return false;	  // Nichts neues
+	return false;
+}
+
+int NewFBFCmd2BMZ(char* szFBF)
+{
+	char value[3];
+	if (FbfIsController() || fbfBusRead == fbfBusWrite)
+		return NewLegacyBusCmd(szFBF);
+
+	szFBF[0] = 'K';
+	SplittByte(value, fbfBusQueue[fbfBusRead].key);
+	memcpy(szFBF + 1, value, 2);
+	SplittByte(value, fbfBusQueue[fbfBusRead].state);
+	memcpy(szFBF + 3, value, 2);
+	SplittByte(value, fbfBusQueue[fbfBusRead].sequence);
+	memcpy(szFBF + 5, value, 2);
+	return true;
 }
 
 int NewFBF4BMZ(uint8_t* OutElement, uint8_t* OutState)		// Taste aus Arr an BMZ uebermitteln: Interface der jeweiligen Anpassung
@@ -334,42 +504,49 @@ void printDbgLedArr(t_DebugLevel level, char *VName, int i, uint8_t myElement, u
 	printDbgLevel(level, dbgStr,dbgVal);
 }
 //   FBFLed2Arr() gibts auch
+const uint8_t FbfHeartbeatLedIds[FBF_HEARTBEAT_LED_COUNT] = {
+	LED_Btr, LED_LoeschAnlage, LED_Akustik, LED_UE_Ab, LED_UE_Ausg,
+	LED_Brandfall, LED_BMZ_Rueck, LED_Key_AK, LED_Key_UE_Ab, LED_Key_BF,
+	LED_Alarm, LED_Stoerung, LED_Abschaltung, LED_Alarmierung, LED_Key_Alarmierung
+};
+
+static uint16_t fbfPendingHeartbeatLeds;
+static bool fbfHeartbeatReceived;
+static uint8_t fbfHeartbeatLeds[FBF_HEARTBEAT_LED_COUNT];
+
+static int FbfHeartbeatLedIndex(uint8_t element)
+{
+	for (uint8_t i = 0; i < FBF_HEARTBEAT_LED_COUNT; ++i) {
+		if (FbfHeartbeatLedIds[i] == element)
+			return i;
+	}
+	return -1;
+}
+
 void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed)  // LED->Array  toRed = false wenn die LED ueber UGISBus kommt (sonst LOOP)
 {
 	int i;
+	int heartbeatIndex = FbfHeartbeatLedIndex(InElement);
+	if (heartbeatIndex >= 0 && !FbfIsController())
+		return;
 	// Zu Beginn koennen ueber UGISBus FBF-LED-Stati 0xFF kommen. Werden ignoriert.
-	if( (InState == 0xFF) || (InElement>LED_Zusatz4) ) {//SH261014 aush LED_FAT_Zusatz am FAT
+	if( (InState == 0xFF) || (InElement>LED_MAX) ) {//SH261014 aush LED_FAT_Zusatz am FAT
 		printDbgLevelFormat(DebugInternalWarning, "§ FBF2LedArr: Status 0xFF für LED 0x%02X erhalten, wird irgnoriert\n", InElement);
 		return;
 	}
 
-	//SH261102 BMZr Timer bereits hier starten(auch in Master ohne FT) wenn LED in ArrFBF[]
-	if(InElement == LED_BMZ_Rueck)
-	{
-		//CommTxString(COM1, " FBMZr zustand(El,St):");CommTxChar(COM1, InElement+0x30);CommTxChar(COM1, InState+0x30);//
-		if(InState==tLED_ON)
-		{
-			//CommTxString(COM1, " LED=ON");//
-			if(StateFbfLed[InElement]!=InState)//Zustand neu? in StateFbfLed[]
-				StateFbfLed[InElement]=InState;
-			if(FBF_15Min_aktiv == false)//Timer starten wenn noch nicht laeuft
-			{
-				ReStartTimer(m_TimerFBF15Min);
-				FBF_15Min_aktiv = true;
-			}
-		}
-		else if( (InState==tLED_RESET_NO_TIMER) || (FBF_15Min_aktiv==false) )//sofort aus oder Timer vorbei
-		{
+	if (InElement == LED_BMZ_Rueck) {
+		if (InState == tLED_ON && !FBF_15Min_aktiv) {
+			ReStartTimer(m_TimerFBF15Min);
+			FBF_15Min_aktiv = true;
+		} else if (InState == tLED_RESET_NO_TIMER) {
 			StoppTimer(m_TimerFBF15Min);
 			FBF_15Min_aktiv = false;
-			StateFbfLed[InElement]=InState;
 		}
+		if (InState == tLED_OFF && FBF_15Min_aktiv)
+			return;
 	}
-	else//andere LEDs
-
-		StateFbfLed[InElement]=InState;//Zwischenspeicher: demnaechst ->Flash
-	//CommTxString(COM1, "\t FBF2LedArr() El,St:");CommTxChar(COM1, InElement+0x30);CommTxChar(COM1, InState+0x30);//
-
+	StateFbfLedSet(InElement, InState);
 	//Wenn UEab kein UEpruefen(egal wer abgeschaltet)
 	if(InElement== LED_UE_Ab)//SH260707
 	{
@@ -385,6 +562,11 @@ void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed)  // LED->Arra
 	if(InElement==LED_Key_BF)
 		FbfRasterSichern(Taste_Brandfall,InState);
 
+	if (heartbeatIndex >= 0) {
+		fbfHeartbeatLeds[heartbeatIndex] = InState;
+		fbfPendingHeartbeatLeds |= (uint16_t)1u << heartbeatIndex;
+		return;
+	}
 	// Wenn FBF Befehl schon im Puffer, nur FBFInProcess setzen
 	for(i=0; i<10; i++) {
 		if ((ArrFBFData[i].FBFInElement == InElement) && (ArrFBFData[i].FBFInState == InState)) {//SH261006 FBFInProcess auf jeden fall neu setzen falls anders
@@ -471,9 +653,43 @@ int NewFBFStat2FBF(char* szFBF)//FBF-Led ArrFBFData -> szFBF fuer UGISBus
 }
 
 //-------------------------------------------------------------------------------------------------------------------------------------
+void ReceiveUgisLedStatus(unsigned char *data)
+{
+	char value[3] = {0, 0, 0};
+	memcpy(value, data + 11, 2);
+	if (FbfHeartbeatLedIndex(BuildByte(value)) < 0)
+		SetFBFData(data, BMZ2FBF);
+}
+
+void ReceiveFbfHeartbeatLeds(const unsigned char *data)
+{
+	char value[3] = {0, 0, 0};
+	for (uint8_t i = 0; i < FBF_HEARTBEAT_LED_COUNT; ++i) {
+		uint16_t mask = (uint16_t)1u << i;
+		memcpy(value, data + 2u * i, 2);
+		uint8_t state = BuildByte(value);
+		if (!fbfHeartbeatReceived || state != fbfHeartbeatLeds[i]) {
+			fbfHeartbeatLeds[i] = state;
+			fbfPendingHeartbeatLeds |= mask;
+		}
+	}
+	fbfHeartbeatReceived = true;
+}
+
 int NewStat4FBF(uint8_t* InElement, uint8_t* InState)	   // FBF Status (LED) Aus Array lesen zyklisch
 {
 	int i;
+	for (i = 0; fbfPendingHeartbeatLeds && i < FBF_HEARTBEAT_LED_COUNT; ++i) {
+		uint16_t mask = (uint16_t)1u << i;
+		if (fbfPendingHeartbeatLeds & mask) {
+			fbfPendingHeartbeatLeds &= (uint16_t)~mask;
+			*InElement = FbfHeartbeatLedIds[i];
+			*InState = fbfHeartbeatLeds[i];
+			if (*InElement == LED_Alarmierung)
+				StateAlerting = (zus_t)*InState;
+			return true;
+		}
+	}
 
 	for (i=0; i<10; i++)
 	{
