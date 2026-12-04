@@ -139,8 +139,8 @@ typedef struct {
 		uint16_t Key_Id;				// device * 100 + Key_ID	fals debug Bedarf besteht
 	} sKey_t;
 
-extern sLED_t LedFtStateArr[7][LedStateAnz];		// Array fuer LED in den FT Geraeten (FAT_FT, FBF_FT, FBF_C, FBF_SIT)
-extern sKey_t KeyFtStateArr[7][KeyStateAnz];		// Array fuer LED in den FT Geraeten (FAT_FT, FBF_FT, FBF_C, FBF_SIT)
+//DM261204 obsolete  extern sLED_t LedFtStateArr[7][LedStateAnz];		// Array fuer LED in den FT Geraeten (FAT_FT, FBF_FT, FBF_C, FBF_SIT)
+//DM261204 obsolete  extern sKey_t KeyFtStateArr[7][KeyStateAnz];		// Array fuer LED in den FT Geraeten (FAT_FT, FBF_FT, FBF_C, FBF_SIT)
 
 //--------------------------------------------------------------------------------------
 extern unsigned char cFBFAlt, cFBFNeu, FBFLedMem, UEP;//,FBFStatus
@@ -191,7 +191,7 @@ extern void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed);//Ta
 
 extern void FBFLed2Arr(uint8_t InElement, uint8_t InState); 	  //neue FBF LED in ArrFBFData eintragen
 extern void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed);// wie FBFLed2Arr() mit Angabe ob in UGIS verteilen
-extern int NewFBFStat2FBF(char* szFBF);	  // Send FBFStatus to FBF  via UGISBus
+//DM261204 obsolete	extern int NewFBFStat2FBF(char* szFBF);	  // Send FBFStatus to FBF  via UGISBus
 extern void SetFBFStatus(char* szFBF);		// FBFStatus from BMZ received on UGISBus (FBF on SM3 / FAT)
 extern int NewStat4FBF(uint8_t* InElement, uint8_t* InState);	  // LED Status aus Array holen und im FBF setzen
 extern void ProcessKeyLedBwa(void);//wenn ich==BWA: LEDs/Tasten die es bei BWA nicht gibt: immer aus bevorausgerwertet

@@ -48,7 +48,7 @@ char szLastFbfCmd[8] = "       ";
 int8_t FBFActArrNr;		 				  // DM091119 Aktuelles FBF Arr
 sFBF_t ArrFBFData[10];					//SH240103 ArrFBFData[6->10] weil auch Leds in Tasten
 uint8_t FBFAktiv = false;  			// aus utils.c verschoben
-sLED_t LedFtStateArr[7][LedStateAnz];		// Array fuer LED in den FT Geraeten (FAT_FT, FBF_FT, FBF_C, FBF_SIT)
+//DM261204 obsolete  sLED_t LedFtStateArr[7][LedStateAnz];		// Array fuer LED in den FT Geraeten (FAT_FT, FBF_FT, FBF_C, FBF_SIT)
 //SH240104 StateArr[6->7] da devSM4...devFAT6 = 0...6 siehe utils.h
 volatile bool is_FK1SV_on=false;//SH250728
 volatile bool is_FK2SV_on=false;//SH250728
@@ -94,16 +94,20 @@ extern const char * const s_LED_TYPES[] = {
 
 void InitFBFData()				//Init Mem fuer FBF
 {
-	uint8_t i ,j;
+	uint8_t i;
 
 	for(i=0;i<10;i++)//SH240103 ArrFBFData[6->10]
 		memset(&ArrFBFData[i],0,sizeof(sFBF_t));
+
+/*
+	//DM261204 obsolete
 
 	for(i=0;i<6;i++) 	{				// Initialisieren aller LED Speicher
 		for(j=0;j<LedStateAnz;j++) 	{
 			memset(&LedFtStateArr[i][j],0,sizeof(sLED_t));
 		}
 	}
+*/
 }
 
 void printDbgFbfArr(t_DebugLevel level, char *VName, int i, uint8_t myElement, uint8_t myState) {
@@ -389,8 +393,7 @@ void SetFBFCmd(char* szFBF)   				//  Taste ueber UGISBus erhalten
 		FBFKey2Arr(OutElement, OutState, false);
 }
 
-static int NewLegacyBusCmd(char *data)
-{
+static int NewLegacyBusCmd(char *data) {
 	char value[3];
 	for (uint8_t i = 0; i < 10; ++i) {
 		sFBF_t *entry = &ArrFBFData[i];
@@ -412,8 +415,7 @@ static int NewLegacyBusCmd(char *data)
 	return false;
 }
 
-int NewFBFCmd2BMZ(char *szFBF, bool heartbeat, uint8_t frame)
-{
+int NewFBFCmd2BMZ(char *szFBF, bool heartbeat, uint8_t frame) {
 	char value[3];
 	if (!heartbeat || FbfIsController() || fbfBusRead == fbfBusWrite)
 		return NewLegacyBusCmd(szFBF);
@@ -635,6 +637,9 @@ void SetFBFStatus(char* szFBF) // LED aus UGISBus -> ArrFBFData
 
 	//-------------------------------------------------------------------------------------------------------------------------------------
 //alt: int ReadNewFBFStatus(char* szFBF)   // DM091104 Umbenannt FBF-LED aus InArray->szFBF
+/*
+//DM261204 obsolete
+
 int NewFBFStat2FBF(char* szFBF)//FBF-Led ArrFBFData -> szFBF fuer UGISBus
 {
 	int i;
@@ -666,7 +671,7 @@ int NewFBFStat2FBF(char* szFBF)//FBF-Led ArrFBFData -> szFBF fuer UGISBus
 	}
 	return false;	  // Nichts neues
 }
-
+*/
 //-------------------------------------------------------------------------------------------------------------------------------------
 void ReceiveUgisLedStatus(unsigned char *data)
 {

@@ -1182,6 +1182,8 @@ void InitKundenText() {
 	memcpy(&UgisMsgData, &NewUgisMsg, sizeof(struct sUGISMsg));
 }
 
+/*
+//DM261204 obsolete
 int NewFBFStat()			//  FBF Status aus Interface Teil
 {
 	char szFBF[8] = "       ";
@@ -1199,7 +1201,7 @@ int NewFBFStat()			//  FBF Status aus Interface Teil
 	}
 	return (false);
 }
-
+*/
 int NewFBFCmd()			//  FBF Kommand ueber UGISBus weiterleiten
 {
 	char szFBF[8] = "       ";
@@ -1828,7 +1830,7 @@ void nextData()						// naechste Sendedaten holen
 	if (StartUpCount > 4)								// DM261014 Nur wenn 4 ACK aus dem UGIS-Bus empfangen geht es weiter
 	if (!UgisMsgData.Target)								// !=0 Aktuelle MSG ist noch nicht an alle BMZ gesendet
 		if (!ChkMsg(FirstMessage))					// !=0 Pruefe ob neue MSG im Alarmspeicher
-			if (!NewFBFStat())								// !=0 Pruefe ob neuese FBF Status Kommando existiert
+//DM261204 obsolete			if (!NewFBFStat())								// !=0 Pruefe ob neuese FBF Status Kommando existiert
 				if (!NewFBFCmd())								// !=0 Pruefe ob neuese FBF Kommando existiert
 					if (!NewRedCmd())								// !=0 Pruefe ob neuese Kommando fuer den Bus existiert
 						if (KundenTextAdresses)
@@ -1936,6 +1938,9 @@ void Send_FBFCMD(char *szFBF) //  FBF Command via UGISBus an SM4 senden
 	sendSlaveRecord((uint8_t *) SendArr);
 }
 
+/*
+//DM261204 obsolete
+
 void Send_FBFLED(char *szFBF) //  FBF LED Status via UGISBus an Geraete senden
 {
 	uint8_t len = 7;
@@ -1951,6 +1956,7 @@ void Send_FBFLED(char *szFBF) //  FBF LED Status via UGISBus an Geraete senden
 
 	//CommTxString(COM1, "\tFBF-LED versenden(2)");for(i=0;i<5;i++)CommTxChar(COM1, szFBF[i]);//
 }
+*/
 
 bool retFbfCmd() {							// Return FBF Command FBF Kommando existiert dann senden
 	char szFBF[FBF_KEY_CMD_SIZE] = "       ";
@@ -1964,6 +1970,8 @@ bool retFbfCmd() {							// Return FBF Command FBF Kommando existiert dann sende
 	return false;
 }
 
+/*
+//DM261204 obsolete
 bool retFbfLed() {							// Return FBF Led's FBF Leds im UGIS Bus verteilen
 	char szFBF[8] = "       ";    // 1Byte Array Nr,  2 Byte Element Nr, 2 Byte Element Zustand, 2 Byte Frei (evt. Adresse )
 	if(NewFBFStat2FBF(szFBF)) {   //SH231220 auch LEDs in Tasten auch wenn keine BMZ dran		senden Slave
@@ -1973,6 +1981,7 @@ bool retFbfLed() {							// Return FBF Led's FBF Leds im UGIS Bus verteilen
 	}
 	return false;
 }
+*/
 
 bool retConfigData() {							// Return Configuration Data
 	if ((ugisCmdAnswer.cmd2Execute != T_CONFTRANSMIT) && (ugisCmdAnswer.cmd2Execute != T_CONFRESULT))
@@ -2020,7 +2029,7 @@ void TransmitRED(void) {
 	{																// DM250708 Logik ueberarbeitet  Antwort auf empfangenes Telegramm
 		if (T_ACK == SM4_SlaveCmd) {  // Auf Telegramm antworten (Acknowledge senden)
 			if (!retFbfCmd()) 					// !=0   FBF Kommando gesendet
-				if (!retFbfLed()) 				// !=0   FBF Led gesendet
+//DM261204 obsolete				if (!retFbfLed()) 				// !=0   FBF Led gesendet
 					if (!retConfigData()) 	// !=0   Konfig Daten gesendet
 						if (!retSlaveCmd()) 	// !=0   Slave CMD gesendet
 							retAcknowledge();			// Send ACK zurueck
