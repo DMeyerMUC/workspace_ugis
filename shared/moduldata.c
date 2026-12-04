@@ -205,6 +205,7 @@ void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed)  // Taste i
 
 #define FBF_PRESS_EVENT 0x80u
 #define FBF_BUS_QUEUE_SIZE 16u
+#define FBF_BUS_MAX_ATTEMPTS 3u
 
 static struct {
 	uint8_t key;
@@ -212,6 +213,9 @@ static struct {
 	uint8_t sequence;
 } fbfBusQueue[FBF_BUS_QUEUE_SIZE];
 static uint8_t fbfBusRead, fbfBusWrite, fbfBusSequence;
+static uint8_t fbfBusAttempts, fbfBusAckSequence;
+static bool fbfKeyAckPending;
+static uint8_t fbfKeyAckSequence;
 static uint8_t fbfLastSequence[33];
 static uint8_t fbfSequenceSeen[33];
 static uint8_t fbfTestSource;
@@ -310,30 +314,39 @@ void ResetFbfKeySource(uint8_t source)
 	ReleaseFbfTestFrom(source);
 }
 
-void WriteFbfKeyAck(unsigned char *data, uint8_t target)
+static void AdvanceFbfBusQueue(void)
 {
-	char value[3];
-	bool received = target < sizeof(fbfSequenceSeen) && fbfSequenceSeen[target];
-	SplittByte(value, received);
-	memcpy(data, value, 2);
-	SplittByte(value, received ? fbfLastSequence[target] : 0);
-	memcpy(data + 2, value, 2);
+	fbfBusRead = (fbfBusRead + 1u) % FBF_BUS_QUEUE_SIZE;
+	fbfBusAttempts = 0;
+}
+
+void WriteFbfKeyAck(unsigned char *data)
+{
+	data[0] = fbfKeyAckPending ? 1u : 0u;
+	data[1] = fbfKeyAckPending ? fbfKeyAckSequence : 0u;
+	fbfKeyAckPending = false;
 }
 
 void ReceiveFbfKeyAck(const unsigned char *data)
 {
+	if (fbfBusAttempts && data[0] == 1u && data[1] == fbfBusAckSequence)
+		AdvanceFbfBusQueue();
+}
+
+void ReceiveLegacyFbfKeyAck(const unsigned char *data)
+{
 	char value[3] = {0, 0, 0};
-	if (fbfBusRead == fbfBusWrite)
+	if (!fbfBusAttempts)
 		return;
 	memcpy(value, data, 2);
 	if (!BuildByte(value))
 		return;
 	memcpy(value, data + 2, 2);
 	if ((uint8_t)BuildByte(value) == fbfBusQueue[fbfBusRead].sequence)
-		fbfBusRead = (fbfBusRead + 1u) % FBF_BUS_QUEUE_SIZE;
+		AdvanceFbfBusQueue();
 }
 
-void ReceiveFbfKey(const unsigned char *data, uint8_t source)
+void ReceiveFbfKey(const unsigned char *data, uint8_t source, uint8_t ackSequence)
 {
 	uint8_t sequence;
 	char value[3] = {0, 0, 0};
@@ -343,19 +356,21 @@ void ReceiveFbfKey(const unsigned char *data, uint8_t source)
 
 	memcpy(value, data + 5, 2);
 	sequence = BuildByte(value);
-	if (fbfSequenceSeen[source] && fbfLastSequence[source] == sequence)
-		return;
-	if (ArrFBFData[9].FBFOutProcess)
-		return;
-	memcpy(value, data + 1, 2);
-	uint8_t key = BuildByte(value);
-	memcpy(value, data + 3, 2);
-	uint8_t state = BuildByte(value);
-	if (!FbfCentralKey(key & ~FBF_PRESS_EVENT) || (state != T_DOWN && state != T_UP))
-		return;
-	ProcessFbfKey(key, state, source);
-	fbfSequenceSeen[source] = true;
-	fbfLastSequence[source] = sequence;
+	if (!fbfSequenceSeen[source] || fbfLastSequence[source] != sequence) {
+		if (ArrFBFData[9].FBFOutProcess)
+			return;
+		memcpy(value, data + 1, 2);
+		uint8_t key = BuildByte(value);
+		memcpy(value, data + 3, 2);
+		uint8_t state = BuildByte(value);
+		if (!FbfCentralKey(key & ~FBF_PRESS_EVENT) || (state != T_DOWN && state != T_UP))
+			return;
+		ProcessFbfKey(key, state, source);
+		fbfSequenceSeen[source] = true;
+		fbfLastSequence[source] = sequence;
+	}
+	fbfKeyAckSequence = ackSequence;
+	fbfKeyAckPending = true;
 }
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -397,11 +412,23 @@ static int NewLegacyBusCmd(char *data)
 	return false;
 }
 
-int NewFBFCmd2BMZ(char* szFBF)
+int NewFBFCmd2BMZ(char *szFBF, bool heartbeat, uint8_t frame)
 {
 	char value[3];
-	if (FbfIsController() || fbfBusRead == fbfBusWrite)
+	if (!heartbeat || FbfIsController() || fbfBusRead == fbfBusWrite)
 		return NewLegacyBusCmd(szFBF);
+
+	// Der adressierte Heartbeat wurde bereits auf ein ACK geprueft.
+	if (fbfBusAttempts == FBF_BUS_MAX_ATTEMPTS) {
+		printDbgLevel(DebugUGISWarning, "FBF", "Taste nach drei Sendeversuchen verworfen");
+		AdvanceFbfBusQueue();
+		if (fbfBusRead == fbfBusWrite)
+			return NewLegacyBusCmd(szFBF);
+	}
+
+	if (fbfBusAttempts == 0)
+		fbfBusAckSequence = frame;
+	++fbfBusAttempts;
 
 	szFBF[0] = 'K';
 	SplittByte(value, fbfBusQueue[fbfBusRead].key);
@@ -410,6 +437,8 @@ int NewFBFCmd2BMZ(char* szFBF)
 	memcpy(szFBF + 3, value, 2);
 	SplittByte(value, fbfBusQueue[fbfBusRead].sequence);
 	memcpy(szFBF + 5, value, 2);
+	// Die lokale Folgenummer bleibt fuer die Duplikaterkennung im Telegramm.
+	((unsigned char *)szFBF)[FBF_KEY_CMD_LEGACY_SIZE] = fbfBusAckSequence;
 	return true;
 }
 
@@ -504,30 +533,16 @@ void printDbgLedArr(t_DebugLevel level, char *VName, int i, uint8_t myElement, u
 	printDbgLevel(level, dbgStr,dbgVal);
 }
 //   FBFLed2Arr() gibts auch
-const uint8_t FbfHeartbeatLedIds[FBF_HEARTBEAT_LED_COUNT] = {
-	LED_Btr, LED_LoeschAnlage, LED_Akustik, LED_UE_Ab, LED_UE_Ausg,
-	LED_Brandfall, LED_BMZ_Rueck, LED_Key_AK, LED_Key_UE_Ab, LED_Key_BF,
-	LED_Alarm, LED_Stoerung, LED_Abschaltung, LED_Alarmierung, LED_Key_Alarmierung
-};
-
+#define FBF_HEARTBEAT_LED_COUNT (LED_Key_BF + 1)
 static uint16_t fbfPendingHeartbeatLeds;
 static bool fbfHeartbeatReceived;
 static uint8_t fbfHeartbeatLeds[FBF_HEARTBEAT_LED_COUNT];
 
-static int FbfHeartbeatLedIndex(uint8_t element)
-{
-	for (uint8_t i = 0; i < FBF_HEARTBEAT_LED_COUNT; ++i) {
-		if (FbfHeartbeatLedIds[i] == element)
-			return i;
-	}
-	return -1;
-}
-
 void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed)  // LED->Array  toRed = false wenn die LED ueber UGISBus kommt (sonst LOOP)
 {
 	int i;
-	int heartbeatIndex = FbfHeartbeatLedIndex(InElement);
-	if (heartbeatIndex >= 0 && !FbfIsController())
+	const bool isFbfLed = InElement < FBF_HEARTBEAT_LED_COUNT;
+	if (isFbfLed && !FbfIsController())
 		return;
 	// Zu Beginn koennen ueber UGISBus FBF-LED-Stati 0xFF kommen. Werden ignoriert.
 	if( (InState == 0xFF) || (InElement>LED_MAX) ) {//SH261014 aush LED_FAT_Zusatz am FAT
@@ -562,9 +577,9 @@ void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed)  // LED->Arra
 	if(InElement==LED_Key_BF)
 		FbfRasterSichern(Taste_Brandfall,InState);
 
-	if (heartbeatIndex >= 0) {
-		fbfHeartbeatLeds[heartbeatIndex] = InState;
-		fbfPendingHeartbeatLeds |= (uint16_t)1u << heartbeatIndex;
+	if (isFbfLed) {
+		fbfHeartbeatLeds[InElement] = InState;
+		fbfPendingHeartbeatLeds |= (uint16_t)1u << InElement;
 		return;
 	}
 	// Wenn FBF Befehl schon im Puffer, nur FBFInProcess setzen
@@ -657,17 +672,15 @@ void ReceiveUgisLedStatus(unsigned char *data)
 {
 	char value[3] = {0, 0, 0};
 	memcpy(value, data + 11, 2);
-	if (FbfHeartbeatLedIndex(BuildByte(value)) < 0)
+	if ((uint8_t)BuildByte(value) >= FBF_HEARTBEAT_LED_COUNT)
 		SetFBFData(data, BMZ2FBF);
 }
 
-void ReceiveFbfHeartbeatLeds(const unsigned char *data)
+void ReceiveFbfHeartbeatLeds(uint16_t ledBits)
 {
-	char value[3] = {0, 0, 0};
 	for (uint8_t i = 0; i < FBF_HEARTBEAT_LED_COUNT; ++i) {
 		uint16_t mask = (uint16_t)1u << i;
-		memcpy(value, data + 2u * i, 2);
-		uint8_t state = BuildByte(value);
+		uint8_t state = (ledBits & mask) ? tLED_ON : tLED_OFF;
 		if (!fbfHeartbeatReceived || state != fbfHeartbeatLeds[i]) {
 			fbfHeartbeatLeds[i] = state;
 			fbfPendingHeartbeatLeds |= mask;
@@ -683,10 +696,8 @@ int NewStat4FBF(uint8_t* InElement, uint8_t* InState)	   // FBF Status (LED) Aus
 		uint16_t mask = (uint16_t)1u << i;
 		if (fbfPendingHeartbeatLeds & mask) {
 			fbfPendingHeartbeatLeds &= (uint16_t)~mask;
-			*InElement = FbfHeartbeatLedIds[i];
+			*InElement = i;
 			*InState = fbfHeartbeatLeds[i];
-			if (*InElement == LED_Alarmierung)
-				StateAlerting = (zus_t)*InState;
 			return true;
 		}
 	}

@@ -40,7 +40,7 @@ void StateFbfLedSet(uint8_t led, uint8_t state)
 	uint16_t mask;
 	if (led > LED_MAX) return;
 	StateFbfLed[led] = state;
-	if (led > LED_FBF_MAX) return;
+	if (led > LED_Key_BF) return;
 	mask = (uint16_t)1u << led;
 	if(state == tLED_ON) StateFbfLedBits |= mask;
 	else StateFbfLedBits &= (uint16_t)~mask;

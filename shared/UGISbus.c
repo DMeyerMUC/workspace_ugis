@@ -730,37 +730,49 @@ printDbgHex("DBG3001 readConfData  SubCMD", mySubCmd);
 void execUsrCmd(uint8_t RedNr) {     //DM230125 Befehlsausfuehrung via UGISBus  (Sender addUgisUserCmd)
 	uint8_t mySubCmd;
 	uint8_t confDataLength;
-	char confDataArr[255];
+	char confDataArr[255] = { 0 };
+	if (COM_Data[RedNr].t_Data[1] < 10)
+		return;
 	mySubCmd = COM_Data[RedNr].t_Data[T_PosSubCmd];
 	confDataLength = COM_Data[RedNr].t_Data[1] - 10;
-	memset(confDataArr,0,strlen(confDataArr));
 	memcpy(confDataArr, &COM_Data[RedNr].t_Data[10], confDataLength);
 
 	printDbgLevelFormat(DebugUGISInfo, "INF3002 execUsrCmd SubCmd >%02XH< to device >%d< with UserParams >%s<\n", mySubCmd, cMyAdr, confDataArr);
+	if (mySubCmd == T_SubCmdHakenSpannungsueberwachung && confDataLength == 0
+			&& cMyAdr == 2 && UgisRxData.cDevSource == 1)
+		sendDrahtbruchConfig();
 }
 
 //Slave Geraet antwortet mit einem Kommando an den Master
 void execReturnCmd(uint8_t RedNr) {  //DM250708 CMD vom Slave an den Master    (Sender addUgisReturnCmd)
 	uint8_t mySubCmd;
 	uint8_t confDataLength;
-	char confDataArr[255];
+	char confDataArr[255] = { 0 };
+	if (COM_Data[RedNr].t_Data[1] < 10)
+		return;
 	mySubCmd = COM_Data[RedNr].t_Data[T_PosSubCmd];
 	confDataLength = COM_Data[RedNr].t_Data[1] - 10;
-	memset(confDataArr,0,strlen(confDataArr));
 	memcpy(confDataArr, &COM_Data[RedNr].t_Data[10], confDataLength);
 
 	printDbgLevelFormat(DebugUGISInfo, "INF3004 execReturnCmd SubCmd >%02XH< to device >%d< with UserParams >%s<\n", mySubCmd, cMyAdr, confDataArr);
 	if (mySubCmd == T_SubCmdTest) {
 		printDbg("DBG3004 execReturnCmd  Parameter", confDataArr);
 	} else if (T_SubCmdSpannungZuGering == mySubCmd) {
-		setVdSSpannungsueberwachung('0', false);
+		if (confDataLength == 0 && cMyAdr == 1 && UgisRxData.cDevSource == 2
+				&& isDrahtbruchConfigured() && GetSetIsVdSSpannungsueberwachung(GET_STATUS, false))
+			setVdSSpannungsueberwachung('0', false);
 	} else if (T_SubCmdStartDrahtbruch == mySubCmd) {
-		startDrahtbruchcheck();
-		setVdSSpannungsueberwachung('1', true);
+		if (confDataLength == 0)
+			requestDrahtbruchcheck(UgisRxData.cDevSource);
+	} else if (T_SubCmdHakenSpannungsueberwachung == mySubCmd) {
+		if (confDataLength == 1)
+			receiveDrahtbruchConfig(UgisRxData.cDevSource, confDataArr[0]);
 	} else if (T_SubCmdMesswertSchleichenderDrahtbruchKanal1 == mySubCmd) {
-		addSchleichenderDrahtbruchValue(true, UgisRxData.cDevSource, confDataArr[0]);
+		if (confDataLength == 1)
+			addSchleichenderDrahtbruchValue(true, UgisRxData.cDevSource, confDataArr[0]);
 	} else if (T_SubCmdMesswertSchleichenderDrahtbruchKanal2 == mySubCmd) {
-		addSchleichenderDrahtbruchValue(false, UgisRxData.cDevSource, confDataArr[0]);
+		if (confDataLength == 1)
+			addSchleichenderDrahtbruchValue(false, UgisRxData.cDevSource, confDataArr[0]);
 	} else {
 		printDbgLevelHex(DebugUGISWarning, "INF3006 execReturnCmd  mit mySubCmd", mySubCmd);
 	}
@@ -877,8 +889,16 @@ void processStatusInfo(unsigned char UnitAdr, unsigned char Status, unsigned cha
 	}
 
  	// Master hat Info erhalten, dass Slave nicht beide Spannungen hat -> VdS-Spannungsueberwachung stoppen, damit Slave nicht unendlich oft resettet.
- 	if (((Status & bStatPwrA) == 0 || (Status & bStatPwrB) == 0) && cMyAdr == 1)
-		setVdSSpannungsueberwachung('0', true);
+	if (cMyAdr == 1) {
+		bool voltage_a_missing = (Status & bStatPwrA) == 0;
+		bool voltage_b_missing = (Status & bStatPwrB) == 0;
+		bool both_voltages_missing = voltage_a_missing && voltage_b_missing;
+		bool one_voltage_missing_unexpected = voltage_a_missing != voltage_b_missing
+				&& !isDrahtbruchcheckChannelOff();
+
+		if (both_voltages_missing || one_voltage_missing_unexpected)
+			setVdSSpannungsueberwachung('0', true);
+	}
 
 	//	FatStoerung |= (Status & bStatBMZ);
 	SM4_BMZ_StatusA |= (Status & 0x0F);
@@ -938,7 +958,7 @@ void ClearUGISBus(uint8_t BusNr)  				// Emfangspuffer wird initialisiert
 
 void onTimerReboot(void) {
 	printDbgLevel(DebugError, "DBG9901 onTimerReboot Reboot Device ","******");
-	RebootDevice();	  									// Reboot device
+	RebootDeviceWithExtendedReset(); // Weitergeleiteter SysconPro-Neustart.
 }
 
 //00 01                         10 11                               22          26                                                          46                                                          66                      74
@@ -1038,11 +1058,23 @@ void auswertData(unsigned char RedNr) {
 			b8 = COM_Data[RedNr].t_Data[19];
 		}
 		if (UgisRxData.cDevSource == 1 && cMyAdr != 1 &&
-		    myDataLength >= 22 + 2 * FBF_HEARTBEAT_LED_COUNT) {
-			ReceiveFbfHeartbeatLeds(COM_Data[RedNr].t_Data + 22);
-			if (UgisRxData.cDevTarget == cMyAdr &&
-			    myDataLength >= 26 + 2 * FBF_HEARTBEAT_LED_COUNT)
-				ReceiveFbfKeyAck(COM_Data[RedNr].t_Data + 22 + 2 * FBF_HEARTBEAT_LED_COUNT);
+		    myDataLength >= 22) {
+			const unsigned char *data = COM_Data[RedNr].t_Data;
+			const uint16_t ledBits = (uint16_t)data[20] | ((uint16_t)data[21] << 8);
+			ReceiveFbfHeartbeatLeds(ledBits);
+
+			// Aeltere Heartbeats enthalten vor der Tastenquittierung 30 oder 15 LED-Bytes.
+			uint8_t ackOffset = 22;
+			if (data[1] == 56)
+				ackOffset += 30;
+			else if (data[1] == 41)
+				ackOffset += 15;
+			// Das kompakte ACK gilt auch in Heartbeats an andere Teilnehmer.
+			if (data[1] == 22 + FBF_KEY_ACK_SIZE && myDataLength >= data[1])
+				ReceiveFbfKeyAck(data + 22);
+			else if (UgisRxData.cDevTarget == cMyAdr &&
+			         data[1] == ackOffset + 4 && myDataLength >= ackOffset + 4)
+				ReceiveLegacyFbfKeyAck(data + ackOffset);
 		}
 		chk4Reset(UgisRxData.cDevSource, b1, b2, b3, b4, b5, b6, b7, b8);  //DM230730
 		if ((SM4_DevTyp == T_Slave  ) && (SM4_DevStatus == T_Master )) {
@@ -1116,7 +1148,6 @@ void auswertData(unsigned char RedNr) {
 		memcpy(confDataArr, &COM_Data[RedNr].t_Data[10], confDataLength);
 		configDataToSyscon(mySubCmd, confDataArr, confDataLength);		// Daten aus dem UGISBus werden an Syscon gesendet
 	}
-//printDbgHex("TRC1003 auswertData LED  ", StateFbfLed[6]);
 }
 
 void CheckRedStoerung() {
@@ -1172,10 +1203,10 @@ int NewFBFStat()			//  FBF Status aus Interface Teil
 int NewFBFCmd()			//  FBF Kommand ueber UGISBus weiterleiten
 {
 	char szFBF[8] = "       ";
-	if (NewFBFCmd2BMZ(szFBF))
+	if (NewFBFCmd2BMZ(szFBF, false, 0))
 	{
 		//CommTxString(COM1, "\t UGIS-Bus: FBF-Taste weiterleiten ");//
-		InitUgisMsg(&NewUgisMsg, szFBF[0] == 'K' ? 1u : TargetAddresses);
+		InitUgisMsg(&NewUgisMsg, TargetAddresses);
 		NewUgisMsg.cToken = T_FBFCMD;
 		strcpy(NewUgisMsg.szFbfData, szFBF);
 		memcpy(&UgisMsgData, &NewUgisMsg, sizeof(struct sUGISMsg));
@@ -1565,14 +1596,8 @@ void Get_HB(unsigned char Target) {
 	MessageToSend[DataLenght] = (uint8_t)(StateFbfLedBits & 0x00FF); DataLenght++;
 	MessageToSend[DataLenght] = (uint8_t)(StateFbfLedBits >> 8); DataLenght++;
 	if (cMyAdr == 1 && MessageToSend[3] == T_HB) {
-		char value[3];
-		for (uint8_t i = 0; i < FBF_HEARTBEAT_LED_COUNT; ++i) {
-			SplittByte(value, StateFbfLed[FbfHeartbeatLedIds[i]]);
-			memcpy(MessageToSend + DataLenght, value, 2);
-			DataLenght += 2;
-		}
-		WriteFbfKeyAck(MessageToSend + DataLenght, Target);
-		DataLenght += 4;
+		WriteFbfKeyAck(MessageToSend + DataLenght);
+		DataLenght += FBF_KEY_ACK_SIZE;
 	}
 	MessageToSend[DataLenght] = 0x03;
 	MessageToSend[1] = DataLenght;
@@ -1898,7 +1923,7 @@ int sendDeviceData(ugisCmd_t *myCmdAnswer) 		//  Antwort Telegramme, ansonsten w
 
 void Send_FBFCMD(char *szFBF) //  FBF Command via UGISBus an SM4 senden
 {
-	uint8_t len = 7;
+	uint8_t len = szFBF[0] == 'K' ? FBF_KEY_CMD_SIZE : FBF_KEY_CMD_LEGACY_SIZE;
 	//CommTxString(COM1, "\tsend FBF-Taste UGISBus ");//
 	Set_MsgHeader(T_FBFCMD, UgisRxData.cDevSource);
 	memcpy(&MessageToSend[DataLenght], szFBF, len);
@@ -1928,9 +1953,11 @@ void Send_FBFLED(char *szFBF) //  FBF LED Status via UGISBus an Geraete senden
 }
 
 bool retFbfCmd() {							// Return FBF Command FBF Kommando existiert dann senden
-	char szFBF[8] = "       ";    // 1Byte Array Nr,  2 Byte Element Nr, 2 Byte Element Zustand, 2 Byte Frei (evt. Adresse )
-	if (UgisRxData.cDevSource == 1 && NewFBFCmd2BMZ(szFBF)) {
-		printDbgLevel(DebugUGISInfo, "INF2141 FBF Cmd szFBF",szFBF);
+	char szFBF[FBF_KEY_CMD_SIZE] = "       ";
+	bool heartbeat = UgisRxData.cToken == T_HB && UgisRxData.cDevTarget == cMyAdr;
+	if (UgisRxData.cDevSource == 1 &&
+	    NewFBFCmd2BMZ(szFBF, heartbeat, UgisRxData.cFrameNr)) {
+		printDbgLevelFormat(DebugUGISInfo, "INF2141 FBF Cmd %.7s\n", szFBF);
 		Send_FBFCMD(szFBF);
 		return true;
 	}
@@ -2604,8 +2631,14 @@ void RED_auswerten(unsigned char RedNr, unsigned char cs) {
 		if (COM_Data[RedNr].ti >= 17) {
 			if (COM_Data[RedNr].t_Data[10] != 'K')
 				SetFBFData(COM_Data[RedNr].t_Data, FBF2BMZ);
-			else if (cMyAdr == 1 && UgisRxData.cDevTarget == 1)
-				ReceiveFbfKey(COM_Data[RedNr].t_Data + 10, sourceId);
+			else if (cMyAdr == 1 && UgisRxData.cDevTarget == 1) {
+				const unsigned char *data = COM_Data[RedNr].t_Data;
+				const uint8_t payloadOffset = 10;
+				uint8_t ackSequence = UgisRxData.cFrameNr;
+				if (data[1] == payloadOffset + FBF_KEY_CMD_SIZE && COM_Data[RedNr].ti >= data[1])
+					ackSequence = data[payloadOffset + FBF_KEY_CMD_LEGACY_SIZE];
+				ReceiveFbfKey(data + payloadOffset, sourceId, ackSequence);
+			}
 		}
 	}
 
