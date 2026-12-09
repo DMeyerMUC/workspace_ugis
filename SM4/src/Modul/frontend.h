@@ -247,7 +247,7 @@ extern const char * const * const s_FT_LEDs[];
 extern const char * const * const s_FT_KEYs[];
 
 extern bool do_stop_second_counter;
-extern zus_t StateAlerting;//SH251028 Satatus Alarmierungen(tLED_ON=Sirenen sind aktiv)
+//DM261204 obsolete		extern zus_t StateAlerting;//SH251028 Satatus Alarmierungen(tLED_ON=Sirenen sind aktiv)
 extern tmUnix_t wartungsmodus_timeout;
 //extern zus_t isTasterBFSAbPressed, isTasterAkustikAbPressed, isTasterUEEAbPressed;
 

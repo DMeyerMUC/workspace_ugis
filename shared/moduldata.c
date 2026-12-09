@@ -588,14 +588,17 @@ void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed)  // LED->Arra
 	for(i=0; i<10; i++) {
 		if ((ArrFBFData[i].FBFInElement == InElement) && (ArrFBFData[i].FBFInState == InState)) {//SH261006 FBFInProcess auf jeden fall neu setzen falls anders
 			SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Local, ON);	  // LED wird am BMZ Interface dieses Geraets gesetzt
-			if ((toRed == true) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus LED wird weitergereicht
-				SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, ON);	    // LED wird ueber UGISBus weitergereicht
+//DM261204 obsolete					if ((toRed == true) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus LED wird weitergereicht
+//DM261204 obsolete						SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, ON);	    // LED wird ueber UGISBus weitergereicht
 
 			printDbgLevel(DebugFrontendDebug, "DBG9404 FBFLed2Arr ","LED noch zu schalten");
 			//CommTxString(COM1, " LED schon zu schalten(i,Process):");CommTxChar(COM1, i);CommTxChar(COM1, ArrFBFData[i].FBFInProcess);//
 			return;
 		}
 	}
+	if (!FbfIsController())
+		return;
+
 	//FBF-LED neu in Arr
 	for(i=0;i<10;i++)
 	{
@@ -605,8 +608,8 @@ void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed)  // LED->Arra
 			ArrFBFData[i].FBFInElement = InElement; // T_RTFIRE; 		// UE
 			ArrFBFData[i].FBFInState = InState;			// T_OFF; 			// Ab
 			SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Local, ON);	  // LED wird am BMZ Interface dieses Geraets gesetzt
-			if ((toRed == true) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus LED wird weitergereicht
-				SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, ON);	    // LED wird ueber UGISBus weitergereicht
+//DM261204 obsolete					if ((toRed == true) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus LED wird weitergereicht
+//DM261204 obsolete						SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, ON);	    // LED wird ueber UGISBus weitergereicht
 			//CommTxString(COM1, " LED neu zu schalten(i):");CommTxChar(COM1, i);//
 			printDbgLedArr(DebugFrontendInfo, "DBG3901 idx =   FBFLed2Arr     : ", i, InElement, InState);
 			return;
@@ -621,6 +624,9 @@ void FBFLed2Arr(unsigned char InElement, unsigned char InState)  // BMZ sendet F
 	FBF2LedArr(InElement, InState, true);//LED->Arr und UGIS
 }
 
+/*
+//DM261204 obsolete
+
 void SetFBFStatus(char* szFBF) // LED aus UGISBus -> ArrFBFData
 {
 	char sp[3] = "  ";
@@ -634,6 +640,7 @@ void SetFBFStatus(char* szFBF) // LED aus UGISBus -> ArrFBFData
 	//CommTxString(COM1, "\t\tUGIS Fbf-led ->Arr:");	CommTxChar(COM1, InElement+0x30);CommTxChar(COM1, InState+0x30);//
 	FBF2LedArr(InElement, InState, false);
 }
+*/
 
 	//-------------------------------------------------------------------------------------------------------------------------------------
 //alt: int ReadNewFBFStatus(char* szFBF)   // DM091104 Umbenannt FBF-LED aus InArray->szFBF
@@ -673,6 +680,8 @@ int NewFBFStat2FBF(char* szFBF)//FBF-Led ArrFBFData -> szFBF fuer UGISBus
 }
 */
 //-------------------------------------------------------------------------------------------------------------------------------------
+/*
+//DM261204 obsolete
 void ReceiveUgisLedStatus(unsigned char *data)
 {
 	char value[3] = {0, 0, 0};
@@ -680,6 +689,7 @@ void ReceiveUgisLedStatus(unsigned char *data)
 	if ((uint8_t)BuildByte(value) >= FBF_HEARTBEAT_LED_COUNT)
 		SetFBFData(data, BMZ2FBF);
 }
+*/
 
 void ReceiveFbfHeartbeatLeds(uint16_t ledBits)
 {
@@ -716,12 +726,13 @@ int NewStat4FBF(uint8_t* InElement, uint8_t* InState)	   // FBF Status (LED) Aus
 			*InState = ArrFBFData[i].FBFInState;
 			SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Local, OFF);	// LED wird an FBF an diesem Geraet gesendet
 			//FBF-LEDs zwischengespeichert in StateFbfLed[]
-
+/*
+//DM261204 obsolete
 			if(ArrFBFData[i].FBFInElement==LED_Alarmierung){
 				StateAlerting=(zus_t)ArrFBFData[i].FBFInState;//SH251103
 				printDbgLevelFormat(DebugBmzIfInfo, "\n\n§ NewStat4FBF: Alarmierung empf: %x", StateAlerting);//
 			}
-
+*/
 			printDbgLedArr(DebugFrontendInfo, "DBG3826 idx =   NewStat4FBF    : ", i, *InElement, *InState);
 			return true;  // Neue Daten
 		}
@@ -751,7 +762,7 @@ void SetFBFData(unsigned char t_Data[], char direction)
 	else//BMZ2FBF
 	{
 		//CommTxString(COM1,"\t szFBFLED UGISBus->Array:" );for(char i=0;i<8;i++)CommTxChar(COM1,szFBF[i]);//
-		SetFBFStatus(szFBF);
+//DM261204 obsolete				SetFBFStatus(szFBF);
 	}
 }
 

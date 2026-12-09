@@ -292,7 +292,7 @@ int MIN_NUMBER_TO_SEND_ALL_LEDS = 4;
 bool print_receive_timeout_in_next_iteration = false;
 
 bool do_stop_second_counter = false;
-zus_t StateAlerting;//SH251028 Satatus Alarmierungen(tLED_ON=aktiv)
+//DM261204 obsolete		zus_t StateAlerting;//SH251028 Satatus Alarmierungen(tLED_ON=aktiv)
 tmUnix_t wartungsmodus_timeout = 0;
 
 //globale Variablen
@@ -1541,7 +1541,6 @@ void Process_FBFC_LED(void)				//LED aus Array -> schalten
 		{
 			case LED_Alarmierung://SH230224 war falsch
 				FT_Set_LED(devFBF_C, LED_FBFC_Alarmier, z_InState);
-				//StateAlerting=z_InState;//SH260313 bereits in NewStat4FBF()
 				break;
 			case LED_Brandfall:
 				FT_Set_LED(devFBF_C, LED_FBFC_BFaktiv, z_InState);
@@ -1644,9 +1643,6 @@ void Process_FAT_LED(void) {
 				SetOutRelais(LED_Zusatz4, z_InState);//Rel schalten? SH251020
 				break;
 												
-		//case LED_Alarmierung: SH260313 StateAlerting bereits in NewStat4FBF(); 	//FT_Set_LED(devFBF_C, LED_FBFC_Alarmier, z_InState);
-																																					
-					
 			case State_Wartungsmodus://SH250902
 				//CommTxString(COM1, "\t FAT Wartungsmode als LED in Arr gefunden:");CommTxChar(COM1, u_InState+0x30);//
 				if(z_InState==tLED_ON)StartWartungsmodus();
@@ -1747,9 +1743,6 @@ void Process_FBF_LED(void) {
 				SetOutRelais(InElement, z_InState);//Rel schalten? SH251020
 				break;
 												
-		//case LED_Alarmierung: SH260313 StateAlerting bereits in NewStat4FBF(); 	//FT_Set_LED(devFBF_C, LED_FBFC_Alarmier, z_InState);
-																																					
-					
 			case State_Wartungsmodus://SH250902
 				//CommTxString(COM1, "\t FBF-D Wartungsmode als LED in Arr gefunden:");CommTxChar(COM1, u_InState+0x30);//
 				if(z_InState==tLED_ON)StartWartungsmodus();
@@ -1825,9 +1818,6 @@ void Process_SIT_LED(void) {
 				SetOutRelais(InElement, z_InState);//Rel schalten? SH251020
 				break;
 												
-		//case LED_Alarmierung: SH260313 StateAlerting bereits in NewStat4FBF(); 	//FT_Set_LED(devFBF_C, LED_FBFC_Alarmier, z_InState);
-																																					
-					
 			case State_Wartungsmodus://SH250902
 				//CommTxString(COM1, "\t SIT Wartungsmode als LED in Arr gefunden:");CommTxChar(COM1, u_InState+0x30);//
 				if(z_InState==tLED_ON)StartWartungsmodus();
@@ -1973,9 +1963,6 @@ void Process_FATFBF_LED(void) { //wenn myDisplay==FAT und myKeyboard==FBF
 				}
 				break;
 												
-		//case LED_Alarmierung: SH260313 StateAlerting bereits in NewStat4FBF(); 	//FT_Set_LED(devFBF_C, LED_FBFC_Alarmier, z_InState);
-																																					
-					
 			case State_Wartungsmodus://SH250917
 				//CommTxString(COM1, "\t FBT Wartungsmode als LED in Arr gefunden:");CommTxChar(COM1, u_InState+0x30);//
 				if(z_InState==tLED_ON)StartWartungsmodus();
@@ -2021,9 +2008,6 @@ void Process_FBA_LED(void) {
 				SetOutRelais(InElement, z_InState);//Rel schalten? SH251020
 				break;
 												
-		//case LED_Alarmierung: SH260313 StateAlerting bereits in NewStat4FBF(); 	//FT_Set_LED(devFBF_C, LED_FBFC_Alarmier, z_InState);
-																																					
-					
 			case State_Wartungsmodus://SH250902
 				//CommTxString(COM1, "\t SIT Wartungsmode als LED in Arr gefunden:");CommTxChar(COM1, u_InState+0x30);//
 				if(z_InState==tLED_ON)StartWartungsmodus();
@@ -2215,8 +2199,6 @@ void ProcessFT(void)//in while(1)
 													SetOutRelais(InElement, (zus_t)InState);//Rel schalten? SH251020
 													break;
 												 
-			//case LED_Alarmierung: SH260313 StateAlerting bereits in NewStat4FBF	//FT_Set_LED(devFBF_C, LED_FBFC_Alarmier, z_InState);
-																																												
 				case LED_BMZ_Rueck://SH261102 SM4 ohne FT: nur Timer starten
 													if (InState == tLED_ON) //einschalten
 													{

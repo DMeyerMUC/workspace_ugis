@@ -154,7 +154,6 @@ unsigned char SlaveTransErrCount = 0;
 unsigned char SlaveTransRepCount = 0;
 unsigned char SlaveNewData = 0;
 unsigned char SlaveFrameNr = 0;
-unsigned char FBFMsgProcess = 0;					// DM091119 Fuer wiederholung FBF CMD
 uint8_t InitUGISBus_LedBlink=0x03;//SH240129nach Init bis erste HB blinken UGISBus-LEDs
 
 uint32_t KundenTextAdresses = 0;  // InitKundentext Adress BIT Kodierung fuer die Uebertragung der Kundentexte
@@ -1034,12 +1033,15 @@ void auswertData(unsigned char RedNr) {
 		MsgPut(UgisMsg, sSrcUGISBus);
 	}
 
+/*
+//DM261204 obsolete
 	if (UgisRxData.cToken == T_FBFSTAT )		// FBF Status Information ueber UGISBus erhalten
 	{
 		//CommTxString(COM1, "\tNewFBFState erhalten:");//
 		if (myDataLength >= 17)
 			ReceiveUgisLedStatus(COM_Data[RedNr].t_Data);
 	}
+*/
 
 	if (UgisRxData.cToken == T_HB) {
 		processCmdInit();
@@ -1212,7 +1214,6 @@ int NewFBFCmd()			//  FBF Kommand ueber UGISBus weiterleiten
 		NewUgisMsg.cToken = T_FBFCMD;
 		strcpy(NewUgisMsg.szFbfData, szFBF);
 		memcpy(&UgisMsgData, &NewUgisMsg, sizeof(struct sUGISMsg));
-		FBFMsgProcess++;
 		return (true);
 	}
 	return (false);
@@ -2064,18 +2065,12 @@ void TransmitRED(void) {
 					Bit2Long(&AktUGISBusMsg->AdrArray, CurrentTargetBMZBin, ON); // Konnte nicht gesendet werden
 					// printDbgInt("Repeat",AktUGISBusMsg->FATStatus,2);
 				}
-				if (FBFMsgProcess < 5) // Max 5 mal FBF Status senden
-				{
-					ArrFBFData[FBFActArrNr].FBFInProcess = true; // Aus nicht verarbeitet auf nicht verarbeitet setzen
-				} else
-					FBFMsgProcess = 0;		// Meldung wird nach 5 Fehlversuchen verworfen
 			}
 			return;
 		} else {
 			// printDbg("WEITER","------");
 			SlaveTransRepCount = 0;
 			FrameCount = 6;
-			FBFMsgProcess = 0;
 		}
 	}
 

@@ -169,7 +169,7 @@ extern volatile bool is_FK2SV_on;//SH250728
 extern void InitFBFData();								// FBF Daten Initialisieren
 
 void ReceiveFbfHeartbeatLeds(uint16_t ledBits);
-void ReceiveUgisLedStatus(unsigned char *data);
+//DM261204 obsolete		void ReceiveUgisLedStatus(unsigned char *data);
 bool FbfIsController(void);
 void FbfButtonEvent(uint8_t key, uint8_t pressed);
 #define FBF_KEY_CMD_LEGACY_SIZE 7u
@@ -192,7 +192,7 @@ extern void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed);//Ta
 extern void FBFLed2Arr(uint8_t InElement, uint8_t InState); 	  //neue FBF LED in ArrFBFData eintragen
 extern void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed);// wie FBFLed2Arr() mit Angabe ob in UGIS verteilen
 //DM261204 obsolete	extern int NewFBFStat2FBF(char* szFBF);	  // Send FBFStatus to FBF  via UGISBus
-extern void SetFBFStatus(char* szFBF);		// FBFStatus from BMZ received on UGISBus (FBF on SM3 / FAT)
+//DM261204 obsolete	extern void SetFBFStatus(char* szFBF);		// FBFStatus from BMZ received on UGISBus (FBF on SM3 / FAT)
 extern int NewStat4FBF(uint8_t* InElement, uint8_t* InState);	  // LED Status aus Array holen und im FBF setzen
 extern void ProcessKeyLedBwa(void);//wenn ich==BWA: LEDs/Tasten die es bei BWA nicht gibt: immer aus bevorausgerwertet
 //-----------------------------------------------------------------------------------------------
