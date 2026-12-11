@@ -88,6 +88,28 @@ void ProcessTest() {				// Damit die ganzen debug Ausgabe nicht im Interrupt sta
 	executeTest = 0;
 														// Hier die eigentlichen Testanweisungen
 	tstmsg++;
+
+return;
+
+if (tstmsg % 4 == 0) {
+  	StateFbfLedSet(3, tLED_ON);
+  	printDbgInt("TRC1020 ProcessTest tLED_ON   Nr ",3,2);
+  }
+
+return;
+
+  if (tstmsg % 4 == 0) {
+      uint8_t k = ((tstmsg / 4) - 1) % 24;
+      if (k < 12) {
+          StateFbfLedSet(k, tLED_ON);
+          printDbgInt("TRC1020 ProcessTest tLED_ON   Nr ",k,2);
+      } else {
+          StateFbfLedSet(k - 12, tLED_OFF);
+          printDbgInt("TRC1020 ProcessTest tLED_OFF  Nr ",k - 12,2);
+      }
+  }
+
+
 /*
 	extern char Adr_Chk_Wait;//
 		extern char StartCount;//
@@ -278,10 +300,13 @@ void main(void) {
 //	 InitTemp();						// Temperatur Sensor ???
 	ResetWatchdog();					// Hier nochmal ruecksetzen. Sonst irgendwo in rtc_init teilweise timeout und dauerhafter Neustart
 	InitRtc();								// Realtime Clock am Ende damit oszi stabil  //DM220106 dauert 2 Sekunden warum?
+
+
+	InitLongReset();					// Einmaligen Ruecksetzauftrag nach RTC-Initialisierung ausfuehren
+	SaveLongResetTimestamp();			// Ersten gueltigen Zeitstempel sofort sichern
 	InitHardware();						// Hardware spezifische Funktionen initialisieren
 	InitAnzeige();
-	if (FbfRetainedMaster())
-		ProcessMemLiveState();
+	InitFbfFlashState();
 	debugInterfaceInfo();			// Schnittstellen Informationen auf der DEBUG Schnittstelle ausgeben
 	ResetWatchdog();					// Watchdog starten
 	InitPagerInterface();			// ESPA Interface Initialisieren
@@ -347,6 +372,8 @@ while(1)
 		ProcessFT();							//Tasten
 		ProcessKeyLedBwa();       //wenn ich==BWA: LEDs/Tasten die es bei BWA nicht gibt: immer aus bevor ausgerwertet(nach FT)
 		ProcessAnzeige();					//Display
+		if (TakeFbfFlashUpdate())
+			ProcessMemLiveState();
 		ProcessMemCheck();				//Speicher pruefen
 
 #ifdef DEBUG_LEVEL_CHECK
@@ -356,5 +383,4 @@ while(1)
 #endif
 	}//while(1)
 }//main
-
 

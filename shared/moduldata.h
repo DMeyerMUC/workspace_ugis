@@ -171,8 +171,22 @@ extern void InitFBFData();								// FBF Daten Initialisieren
 void ReceiveFbfHeartbeatLeds(uint16_t ledBits);
 //DM261204 obsolete		void ReceiveUgisLedStatus(unsigned char *data);
 bool FbfIsController(void);
-bool FbfRetainedMaster(void);
-bool RestoreFbfMasterState(void);
+typedef struct {
+	uint32_t ledValid;
+	uint8_t leds[LED_MAX + 1];
+	uint8_t latched;
+	uint8_t reserved[3];
+} FbfMasterState;
+
+#define FBF_LATCH_AKUSTIK  0x01u
+#define FBF_LATCH_UE       0x02u
+#define FBF_LATCH_BRANDFALL 0x04u
+#define FBF_LATCH_MASK (FBF_LATCH_AKUSTIK | FBF_LATCH_UE | FBF_LATCH_BRANDFALL)
+
+bool FbfIsUgisMaster(void);
+bool TakeFbfFlashUpdate(void);
+void ReadFbfMasterState(FbfMasterState *state);
+void RestoreFbfMasterState(const FbfMasterState *state);
 void FbfButtonEvent(uint8_t key, uint8_t pressed);
 #define FBF_KEY_CMD_LEGACY_SIZE 7u
 #define FBF_KEY_CMD_SIZE 8u

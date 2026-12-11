@@ -21,7 +21,7 @@
 #include "display.h"
 #include "hardware.h"
 #include "seriell.h"
-#include "timer.h" //ReStartTimer(15min timer)
+#include "checksum.h"
 #include "moduldata.h"//FBF2LedArr()
 
 #ifndef deviceFAT6
@@ -49,19 +49,60 @@ int32_t addr;														// als int32_t sonst warning beim CF lesen
 uint8_t i;
 flash_lockbit_enable_t lp;
 */
-struct MemWorkState	//SH230405 Zustaende in Dataflash hinterlegen(Block64)
+#ifndef deviceFAT6
+#define FBF_FLASH_VERSION 1u
+#define LIVE_STATE_BYTES 128u
+
+typedef struct {
+	char valid[13];
+	uint16_t contrast;
+	uint8_t legacyFbfLeds[LED_FBF_Anz]; // Position des bisherigen Datensatzes.
+	uint8_t fbfVersion;
+	uint16_t fbfCrc;
+	FbfMasterState fbf;
+} LiveStateRecord;
+
+typedef union {
+	uint8_t bytes[LIVE_STATE_BYTES];
+	LiveStateRecord record;
+} LiveStateBlock;
+
+typedef char LiveStateRecordFits[(sizeof(LiveStateRecord) <= LIVE_STATE_BYTES) ? 1 : -1];
+
+static const char liveStateMarker[] = "MemoryIsSafe";
+
+static bool LiveStateValid(const LiveStateRecord *record)
 {
-	char ValidCheck[13];//Gueltigkeitspruefung
-	uint16_t ContrastValue;//Wert in Speicher/Syscon 9Bit max. 0b101101000	SH230329
-	//struct led leds[DEV_MAX][16];//SH240327 das geht nicht! Ist schon leds[6][16]=192Byte groß -> zu groß fuer 1Block 128Byte
-	uint8_t state_FBF_LED[LED_FBF_Anz];// LEDs von BMZ (ebenso Tastenzustand FBF == LED-Zustand in Taste??) TODO
-	//uint8_t state_FBF_Tasten[6];//Tasten 1...5 nicht noetig da rastfunktion nur ueber LED in Taste
+	return memcmp(record->valid, liveStateMarker, sizeof(liveStateMarker)) == 0;
+}
 
-};
-typedef struct MemWorkState MemWorkState_t;
+static uint16_t FbfFlashCrc(FbfMasterState *state)
+{
+	return get_CRC16_CCIT((uint8_t *)state, sizeof(*state), 0xFFFFu);
+}
 
-#ifndef deviceFAT6			//DM240403 sonst W0520177: Variable "RestoreOldLedstate" was declared but never referenced	flashprog.c	/FAT6/src/shared	line 59	C/C++ Problem
-uint8_t RestoreOldLedstate=false; //nur einmalig alle alten LED-Zust. wiederherstellen
+static void ImportLegacyFbfState(FbfMasterState *state, const uint8_t *leds)
+{
+	uint8_t i;
+
+	memset(state, 0, sizeof(*state));
+	// Die alte lokale Betriebs-LED wurde beim Start frisch gesetzt.
+	for (i = LED_LoeschAnlage; i <= LED_Alarm; ++i) {
+		uint8_t value = leds[i];
+		if (i == LED_BMZ_Rueck && value == tLED_RESET_NO_TIMER)
+			value = tLED_OFF;
+		if (value <= tLED_2HZ) {
+			state->leds[i] = value;
+			state->ledValid |= (uint32_t)1u << i;
+		}
+	}
+	if (state->leds[LED_Key_AK] == tLED_ON)
+		state->latched |= FBF_LATCH_AKUSTIK;
+	if (state->leds[LED_Key_UE_Ab] == tLED_ON)
+		state->latched |= FBF_LATCH_UE;
+	if (state->leds[LED_Key_BF] == tLED_ON)
+		state->latched |= FBF_LATCH_BRANDFALL;
+}
 #endif
 
 static const uint32_t OUTPUT_START_MARKER_MAGIC = 0x4C524D31UL;
@@ -132,209 +173,68 @@ bool WriteOutputStartMarkers(uint8_t markers)
 	return memcmp((const void *)OUTPUT_START_MARKER_ADDRESS, block, sizeof(block)) == 0;
 }
 
-void InitMemLiveState(void)//bei boot pruefen ob Werte gueltig -> Werte aus Speicher ruecksichern oder Standard herstellen 128Byte
+void InitMemLiveState(void)
 {
-#ifndef deviceFAT6//FAT6 EOL
-	flash_res_t res;
-	union {
-		uint8_t BlockArray[128];
-		MemWorkState_t Zwischenspeicher;//weil ganzen Block loeschen und neu zu schreiben
-	} FlashSpeicher;
-	uint8_t MemValid=false;			//Werte im Flash ungueltig
-	//uint8_t i=0;//debug
-	//CommTxString(COM1, "\t\tInitMemLiveState");//
+#ifndef deviceFAT6
+	LiveStateRecord record;
 
-	//Speicher leer?
-	R_FLASH_BlankCheck(START_LIVESTATE,BLANK_CHECK_SMALLEST, &res);
-	if(res == FLASH_RES_NOT_BLANK)
-	{
-		memcpy(FlashSpeicher.BlockArray, (const void*)START_LIVESTATE,128);//128Byte in Zwischenablage
-		//Speicherwerte gueltig?
-		if (0==strcmp(FlashSpeicher.Zwischenspeicher.ValidCheck, "MemoryIsSafe"))
-			MemValid=true;//eingelesenes gueltig -> wieder herstellen
-	}
-
-	//Flash ungueltig/leer: Standardwerte herstellen in Flash und RAM
-	if(MemValid==false)
-	{
-		//CommTxString(COM1, "\t Speicher ungueltig: Standardwerte herstellen");//
-		printDbgLevel(DebugError, "DBG6080 InitMemLiveState Speicher nicht initialisiert","->Standardwerte");
-		memset(FlashSpeicher.BlockArray,0, sizeof(FlashSpeicher.BlockArray));//Init=0=LEDs aus, alle Tasten nicht gedrueckt
-		strcpy(FlashSpeicher.Zwischenspeicher.ValidCheck, "MemoryIsSafe");													//Marker
-		ft.ContrastValue=CONTRASTDEFAULT;																														//Standardcontrast->RAM
-		FlashSpeicher.Zwischenspeicher.ContrastValue=ft.ContrastValue;															//Standardcontrast ->Flash
-		//Tasten/LEDs bleiben aus
-		flash128Byte(START_LIVESTATE,FlashSpeicher.BlockArray);																			//In Flash schreiben
-	}
-
-	RestoreOldLedstate=true; //spaeter nach  alle LEDs wiederherstellen
-
-	//Werte gueltig: Flash->RAM übernehmen
-	if(MemValid==true)
-	{
-		//CommTxString(COM1, "\t Speicher gueltig-uebernmn :");for(i=0;i<40;i++)CommTxChar(COM1, FlashSpeicher.BlockArray[i]);//
-		ft.ContrastValue =	FlashSpeicher.Zwischenspeicher.ContrastValue;//Contrast
-		/*erst spaeter weil noch LihtShow
-		for(i=0;i<LED_FBF_Anz; i++)
-			FT_Set_LED(devFBF_FT, i, (zus_t)FlashSpeicher.Zwischenspeicher.state_FBF_LED[i]);//LEDs FBF
-		/*
-		for(i=FT_TasteAkustikAb;i<=FT_TasteUEEPruef;i++) //Tasten wiederherstellen
-			if(FlashSpeicher.Zwischenspeicher.state_FBF_Tasten[i])//1==gedrueckt
-				ft.tasten[devFBF_FT][i] = UNACKED_PRESSED;//UNACKED_PRESSED = -2 #sinnlos da nur solange wirklich gedrueckt - Rastfunktion ueber LED in Taste
-		*/
-		printDbgLevelHex(DebugError, "DBG6081 InitMemLiveState Load from flash memory  ContrastValue  ",ft.ContrastValue);
-	}
-
-	//Contrast einstellen bei großen Display
-	//if ((ft.ContrastValue < 0x00D9) || (ft.ContrastValue > 0x011B))
-	if ((ft.ContrastValue < CONTRAST_MIN) || (ft.ContrastValue > CONTRAST_MAX))//SH260129
-	{
-		printDbgLevelHex(DebugError, "ERR6082 InitMemLiveState ContrastValue out of Range ",ft.ContrastValue);
-		//CommTxString(COM1, "\t Contrastwert aus Speicher ungueltig");//
+	memcpy(&record, (const void *)START_LIVESTATE, sizeof(record));
+	ft.ContrastValue = LiveStateValid(&record) ? record.contrast : CONTRASTDEFAULT;
+	if (ft.ContrastValue < CONTRAST_MIN || ft.ContrastValue > CONTRAST_MAX)
 		ft.ContrastValue = CONTRASTDEFAULT;
-	}
-	printDbgLevelHex(DebugError, "DBG6083 InitMemLiveState Set ContrastValue  ",ft.ContrastValue);
-	SetContrast(ft.ContrastValue);			//DM240308 Wenn ContrastValue initialisiert, dann muss der Kontrast gesetzt werden
-
-	if (!FbfRetainedMaster())
-		ProcessMemLiveState();//SH260922 sofort LEDs wieder herstellen(bevor UGIS laeuft
-
+	SetContrast(ft.ContrastValue);
 #endif
 }
 
+void InitFbfFlashState(void)
+{
+#ifndef deviceFAT6
+	LiveStateRecord record;
 
-void ProcessMemLiveState(void) {	//Zyklisch prüfen ob reale Werte anders als in Speicher: 1. vor UGIS laeuft!
-	//zueklisch aufrufen: pruefen ob Werte in RAM anders als in Flash -> in Flash schreiben
-#ifndef deviceFAT6//FAT6 EOL
-	uint8_t i=0;//debugausgabe
-	uint8_t ChangeFlag=false;//nix geaendert
-	static union
-	{
-		uint8_t BlockArray[128];
-		MemWorkState_t Zwischenspeicher;			//weil ganzen Block loeschen und neu zu schreiben
-	} OldFlashSpeicher;
-
-	level_t current_ebene = get_current_ebene();
-	if (RestoreOldLedstate && RestoreFbfMasterState())
-		RestoreOldLedstate = false;
-	if (current_ebene == lvl_lampentest || current_ebene == lvl_dispfatinformation)//SH240508 erst spaeter
+	if (!FbfIsUgisMaster())
 		return;
-	memcpy(OldFlashSpeicher.BlockArray, (const void*)START_LIVESTATE,128); //DM240309 Erst kopieren dann prüfen
 
-	//Speicherabbild ungueltig? wiso bei init nicht aufgefallen? vor "if(RestoreOldLedState)"uebernehmen
-	if(strcmp(OldFlashSpeicher.Zwischenspeicher.ValidCheck, "MemoryIsSafe"))
-	{
-		//CommTxString(COM1, "\t Speicher ungueltig ->aktuell Zust in Flash schreiben ");//
-		if(RestoreOldLedstate)// Speicher ungueltig und wollte aus Speicher wieder herstellen: alles aus
-			memset(OldFlashSpeicher.BlockArray, 0,128);//alles aus, -> "alles aus" uebernehmen
-		ChangeFlag=true;
-		printDbgLevel(DebugInternalInfo, "ERR6083 ERROR ProcessMemLiveState Werte nicht vorhanden ","MemoryIsSafe");
+	memcpy(&record, (const void *)START_LIVESTATE, sizeof(record));
+	if (!LiveStateValid(&record))
+		return;
+
+	if (record.fbfVersion == FBF_FLASH_VERSION) {
+		if (record.fbfCrc == FbfFlashCrc(&record.fbf)
+				&& !(record.fbf.latched & ~FBF_LATCH_MASK)) {
+			RestoreFbfMasterState(&record.fbf);
+			printDbgLevelHex(DebugInternalInfo, "FBF LiveState LED-Maske", record.fbf.ledValid, 8);
+		} else {
+			printDbgLevel(DebugError, "FBF LiveState", "Flash-Datensatz ungueltig");
+		}
+	} else if (record.fbfVersion == 0 || record.fbfVersion == 0xFFu) {
+		ImportLegacyFbfState(&record.fbf, record.legacyFbfLeds);
+		RestoreFbfMasterState(&record.fbf);
 	}
-	//else {CommTxString(COM1, "\t Speicher gueltig          :");for(i=0;i<40;i++)CommTxChar(COM1, OldFlashSpeicher.BlockArray[i]);}//
-
-	//CommTxString(COM1, "\t\tProcessMemLiveState FBF:");for(i=0;i<LED_FBF_MAX;i++)CommTxChar(COM1, OldFlashSpeicher.Zwischenspeicher.state_FBF_LED[i]);//ROM
-	//CommTxString(COM1, "\tStateFbfLed            :");for(i=0;i<LED_FBF_MAX;i++)CommTxChar(COM1, StateFbfLed[i]);//RAM
-
-
-	if(RestoreOldLedstate)//SH240328 nur einmalig (nach Lightshow... alle aus)
-	{
-		//CommTxString(COM1, "\t\t\tLEDs/Tasten widerherstellen aus Speicher: ");//
-		//for(i=0;i<LED_FBF_MAX;i++)CommTxChar(COM1, OldFlashSpeicher.Zwischenspeicher.state_FBF_LED[i]);CommTxChar(COM1, '\t ');//soll
-		//for(i=0;i<LED_FBF_MAX;i++)CommTxChar(COM1, StateFbfLed[i]);//ist
-		uint8_t toUGIS=false;//nur UGIS senden wenn ich BMZ habe oder wenn ich Master
-		RestoreOldLedstate=false; //nur einmal
-
-		//in StateFbfLed uebernehmen
-		memcpy(StateFbfLed, OldFlashSpeicher.Zwischenspeicher.state_FBF_LED, LED_FBF_MAX);//SH260717
-
-		//CommTxString(COM1, "\t\tRestore LEDs aus Flash:"); for(i=0;i<LED_FBF_MAX;i++)CommTxChar(COM1, StateFbfLed[i]);//
-		//LEDs in StateFbfLed nach moduldata.h die ersten 10LEDs = alle FBF-LEDs inkl Betrieb(0)
-		//CommTxString(COM1, "\t LED:");CommTxChar(COM1, i);CommTxChar(COM1, StateFbfLed[i]);//
-
-		if(deviceConfig->cUGISAdr==1 && sysconpro_config.UGISBusAktiv())	toUGIS=true;//nur UGIS senden wenn ich Master(Master hat mehr recht)
-		else 																															toUGIS=false;
-#ifdef BMZ_AlterRedBus		//SH261012 im alten RedBus wird nix gesendet(ich bin nur Slave)
-		toUGIS=false;
 #endif
+}
 
-		for(i=1;i<LED_FBF_MAX;i++)//ohne Betriebs-LED
-		{
-			//alte LEDs in Arr als neu
-			FBF2LedArr(i,StateFbfLed[i],toUGIS);//
+void ProcessMemLiveState(void)
+{
+#ifndef deviceFAT6
+	LiveStateBlock block;
+	if (flashAction != actNothing)
+		return;
 
-			//wenn LED in Taste: Taste als gerastet
-			if(i==LED_BMZ_Rueck)
-			{
-				if(StateFbfLed[i] == tLED_ON)//wenn LED BMZr noch an: auch Timer neu starten
-				{
-					ReStartTimer(m_TimerFBF15Min);// FIXME unklar wie lange dieser schon lief
-					FBF_15Min_aktiv = true;
-				}
-				else
-				{
-					StoppTimer(m_TimerFBF15Min);
-					FBF_15Min_aktiv = false;
-				}
-			}
-			if(i==LED_Key_AK)//auch Taste als gerastet
-			{
-				FBFKey2Arr(Taste_Akustik, StateFbfLed[i], toUGIS);//SH241212
-				isTasterAkustikAbPressed = StateFbfLed[i];//SH241205 gerastet
-			}
-			if(i==LED_Key_UE_Ab)//auch Taste als gerastet
-			{
-				FBFKey2Arr(Taste_UE_Ab, StateFbfLed[i], toUGIS);//SH241212
-				isTasterUEEAbPressed = StateFbfLed[i];//SH241205 gerastet
-			}
-			if(i==LED_Key_BF)//auch Taste als gerastet
-			{
-				FBFKey2Arr(Taste_Brandfall, StateFbfLed[i], toUGIS);//SH241212
-				isTasterBFSAbPressed = StateFbfLed[i];//SH241205 gerastet
-			}
-		}
-		//Taste UeEpruef, BMZr immer als nicht gedrueckt! SH240529
-		ft.tasten[devFBF_FT][KEY_FBF_UEPruefen] = NOT_PRESSED;
-		FBFKey2Arr(Taste_UE_Pruefen, T_UP,false);
-		UEP=false; isTasterUepPressed=false;
-		//isTasterUEEAbPressed=false
-		ft.tasten[devFBF_FT][KEY_FBF_BMZRueck] = NOT_PRESSED;
-		FBFKey2Arr(Taste_BMZ_Rueck , T_UP,false);
-
-		//CommTxString(COM1, "\t  isTasterpressed::");CommTxChar(COM1, isTasterAkustikAbPressed);CommTxChar(COM1, isTasterUEEAbPressed);CommTxChar(COM1,isTasterBFSAbPressed );//
-		//CommTxString(COM1, "\t  akt.Tasten an meine BMZ in Arr:\t");//
-		//for(i=0; i<10; i++){CommTxChar(COM1,ArrFBFData[i].FBFOutElement );CommTxChar(COM1,ArrFBFData[i].FBFOutState );CommTxChar(COM1,ArrFBFData[i].FBFOutProcess );CommTxChar(COM1,'\t');}//
-
-		return;//SH260717 wenn gerade wieder hergestellt: nicht in Flash schreiben/pruefen ob gueltig...
+	memcpy(block.bytes, (const void *)START_LIVESTATE, sizeof(block.bytes));
+	if (!LiveStateValid(&block.record)) {
+		memset(block.bytes, 0, sizeof(block.bytes));
+		memcpy(block.record.valid, liveStateMarker, sizeof(liveStateMarker));
+	}
+	block.record.contrast = ft.ContrastValue;
+	if (FbfIsUgisMaster()) {
+		ReadFbfMasterState(&block.record.fbf);
+		block.record.fbfVersion = FBF_FLASH_VERSION;
+		block.record.fbfCrc = FbfFlashCrc(&block.record.fbf);
 	}
 
-	//aktueller Kontrast mit Speicherabbild vergleichen: in Flash uebernehmen
-	if(ft.ContrastValue != OldFlashSpeicher.Zwischenspeicher.ContrastValue)
-	{
-		//CommTxString(COM1, " Contrast");//
-		ChangeFlag=true;
-		printDbgLevelHex(DebugInternalInfo, "DBG6084 ProcessMemLiveState Zwischenspeicher.ContrastValue  ",ft.ContrastValue);
-		OldFlashSpeicher.Zwischenspeicher.ContrastValue = ft.ContrastValue;
-		//Restore: nur wenn bei Start ungueltiger Wert festgestellt - sonst in Display gespeichert
-	}
-
-	//SH260717 mit StateFbfLed[] unabh ob LEDs am FT vorhanden
-	for(i=0;i<=LED_FBF_MAX; i++)
-	{
-		if((OldFlashSpeicher.Zwischenspeicher.state_FBF_LED[i]) != StateFbfLed[i] )//aktuell anders
-		{
-			OldFlashSpeicher.Zwischenspeicher.state_FBF_LED[i] = StateFbfLed[i];
-			ChangeFlag=true;
-		}
-	}
-	//Tasten: ft.tasten[devFBF_FT][cTaste] = PRESSED??? Nur solange Taste wirklich gedrueckt!! Rastfunktion ueber LED in Taste
-
-	//wenn unterschiedlich Aenderung in Flash schreiben
-	if(ChangeFlag)
-	{
-		//CommTxString(COM1, "\tFBF Aenderungen schreiben:\t ");for(i=0;i<=LED_FBF_MAX;i++)CommTxChar(COM1, OldFlashSpeicher.Zwischenspeicher.state_FBF_LED[i]);//for(i=0;i<40;i++)CommTxChar(COM1, OldFlashSpeicher.BlockArray[i]);//
-		printDbgLevel(DebugInternalInfo, "DBG6088 ProcessMemLiveState flash128Byte  ChangeFlag ","true");
-		flash128Byte(START_LIVESTATE,OldFlashSpeicher.BlockArray);
-	}
+	if (memcmp(block.bytes, (const void *)START_LIVESTATE, sizeof(block.bytes)) != 0
+			&& flash128Byte(START_LIVESTATE, block.bytes) != myFLASH_SUCCESS)
+		printDbgLevel(DebugError, "LiveState", "Flash-Schreibfehler");
 #endif
 }
 

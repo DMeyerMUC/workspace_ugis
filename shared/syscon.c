@@ -451,6 +451,10 @@ void activateFastStart() {
 }
 
 void RebootDevice(void) {
+#ifndef deviceFAT6
+	if (FbfIsUgisMaster())
+		ProcessMemLiveState();
+#endif
 	activateFastStart();
 	//CommTxString(COM7, "\tRebootDevice");//
   printDbgLevel(DebugAlways, "DBG9902 Reboot Device","prgFastStart");

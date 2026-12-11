@@ -184,6 +184,7 @@ extern bool WriteOutputStartMarkers(uint8_t markers);
 //extern void flashEspa(uint8_t devNumber, uint16_t offset, uint8_t dataBereich[]);
 extern myFlash_res_t flash128Byte(uint32_t Ziel, uint8_t flashData[]);
 extern void InitMemLiveState(void);//bei boot pruefen ob Werte gueltig -> Werte aus Speicher ruecksichern oder Standard herstellen
+extern void InitFbfFlashState(void);
 extern void ProcessMemLiveState(void);//Zyklisch prüfen ob reale Werte anders als in Speicher SH230405
 
 //void OpenDF(void);	DM230117 obsolete

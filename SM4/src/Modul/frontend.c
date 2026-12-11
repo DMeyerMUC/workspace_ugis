@@ -1670,15 +1670,18 @@ void Process_FBF_LED(void) {
 		{
 			case LED_Key_AK:
 				FT_Set_LED(devFBF_FT, LED_FBF_KeyAkustik, z_InState);//evtl. ueber RedGeraet
-				isTasterAkustikAbPressed=z_InState;//SH231220 auch Taste als gerastet gesetzt
+				if (!FbfIsUgisMaster())
+					isTasterAkustikAbPressed=z_InState;//SH231220 auch Taste als gerastet gesetzt
 				break;
 			case LED_Key_UE_Ab:
 				FT_Set_LED(devFBF_FT, LED_FBF_KeyUEab, z_InState);
-				isTasterUEEAbPressed=z_InState;//SH231220
+				if (!FbfIsUgisMaster())
+					isTasterUEEAbPressed=z_InState;//SH231220
 				break;
 			case LED_Key_BF:
 				FT_Set_LED(devFBF_FT, LED_FBF_KeyBFSab, z_InState);
-				isTasterBFSAbPressed=z_InState;//SH231220
+				if (!FbfIsUgisMaster())
+					isTasterBFSAbPressed=z_InState;//SH231220
 				break;
 			/*case LED_Btr:  SH250904 raus:Eigensteuerung
 				FT_Set_LED(devFBF_FT, LED_FBF_Betrieb, z_InState);
@@ -1809,7 +1812,8 @@ void Process_SIT_LED(void) {
 				break;*/
 		case LED_Key_AK:
 						//FT_Set_LED(devFBF_FT, LED_FBF_KeyAkustik, z_InState);
-						isTasterAkustikAbPressed=u_InState;//SH231220 auch Taste als gerastet gesetzt
+						if (!FbfIsUgisMaster())
+							isTasterAkustikAbPressed=u_InState;//SH231220 auch Taste als gerastet gesetzt
 						break;
 			case LED_Zusatz1: //SH251020 LEDs gibts am FT nicht aber evtl. Relais schalten
 			case LED_Zusatz2:
@@ -1895,16 +1899,19 @@ void Process_FATFBF_LED(void) { //wenn myDisplay==FAT und myKeyboard==FBF
 			// FBF
 			case LED_Key_AK:
 				FT_Set_LED(devFBF_FT, LED_FBF_KeyAkustik, z_InState);
-				isTasterAkustikAbPressed=u_InState;//SH231220 auch Taste als gerastet gesetzt
+				if (!FbfIsUgisMaster())
+					isTasterAkustikAbPressed=u_InState;//SH231220 auch Taste als gerastet gesetzt
 
 				break;
 			case LED_Key_UE_Ab:
 				FT_Set_LED(devFBF_FT, LED_FBF_KeyUEab, z_InState);
-				isTasterUEEAbPressed=u_InState;//SH231220
+				if (!FbfIsUgisMaster())
+					isTasterUEEAbPressed=u_InState;//SH231220
 				break;
 			case LED_Key_BF:
 				FT_Set_LED(devFBF_FT, LED_FBF_KeyBFSab, z_InState);
-				isTasterBFSAbPressed=u_InState;//SH231220
+				if (!FbfIsUgisMaster())
+					isTasterBFSAbPressed=u_InState;//SH231220
 				break;
 			case LED_LoeschAnlage:
 				FT_Set_LED(devFBF_FT, LED_FBF_LAausg, z_InState);

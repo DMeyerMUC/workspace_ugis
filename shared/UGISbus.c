@@ -194,6 +194,7 @@ int8_t Adr_StatusPrevious = -1;
 
 
 uint8_t m_TimerReboot = 0;
+static volatile bool ugisRebootPending;
 uint8_t SendDelayTime = 8;     //  80 ms Delay Time after receiving data before send DM230908
 
 typedef enum {
@@ -956,8 +957,7 @@ void ClearUGISBus(uint8_t BusNr)  				// Emfangspuffer wird initialisiert
 }
 
 void onTimerReboot(void) {
-	printDbgLevel(DebugError, "DBG9901 onTimerReboot Reboot Device ","******");
-	RebootDeviceWithExtendedReset(); // Weitergeleiteter SysconPro-Neustart.
+	ugisRebootPending = true;
 }
 
 //00 01                         10 11                               22          26                                                          46                                                          66                      74
@@ -2773,6 +2773,12 @@ void ProcessFurtherAction() {
 
 void ProcessUGISBus(void)			// Hauptroutine
 {
+	if (ugisRebootPending) {
+		ugisRebootPending = false;
+		RebootDevice();
+		return;
+	}
+
 	if (GetSetResetIFStatus(GET_STATUS, IFSTAT_DUMMY) & ERR_LIZENZ)
 		return;
 

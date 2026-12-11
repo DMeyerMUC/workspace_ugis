@@ -2788,8 +2788,6 @@ void FT_Anzeige_LED(enum led_types led, zus_t state) {
 				FT_Set_LED(get_display(), LED_FAT_KeyAkustik, state);	// Gleiche Beledung fuer alle Frontends
 			break;
 		case LED_Btr:
-			if (FbfRetainedMaster() && (is_device(devFBF_FT) || is_device(devFBT_FT)))
-				FBF2LedArr(LED_Btr, state, false);
 			if (is_device(devSIT_FT) || is_device(devWA_FT))
 				FT_Set_LED(get_display(), LED_SIT_Betrieb, state);
 			else if (is_device(devFBT_FT)) {
