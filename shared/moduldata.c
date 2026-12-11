@@ -323,9 +323,11 @@ void FBFTaste2Arr(uint8_t key, uint8_t state)
 	}
 	next = (fbfBusWrite + 1u) % FBF_BUS_QUEUE_SIZE;
 	if (next == fbfBusRead) {
-		printDbgLevel(DebugError, "FBF", "Tastenpuffer zum UGIS-Bus voll");
+		printDbgLevel(DebugError, "ERR8600 FBFTaste2Arr FBF", "Tastenpuffer zum UGIS-Bus voll");
 		return;
 	}
+printDbgFormat("TRC8601 FBFTaste2Arr  Taste  >%d<  Zustand %d \n", key, state);
+
 	fbfBusQueue[fbfBusWrite].key = key;
 	fbfBusQueue[fbfBusWrite].state = state;
 	fbfBusQueue[fbfBusWrite].sequence = ++fbfBusSequence;
@@ -338,7 +340,7 @@ void FbfButtonEvent(uint8_t key, uint8_t pressed)
 		FBFTaste2Arr(key, pressed ? T_DOWN : T_UP);
 	else if (pressed) {
 		if (key == Taste_Akustik || key == Taste_UE_Ab || key == Taste_Brandfall)
-			key |= FBF_PRESS_EVENT;
+			key |= FBF_PRESS_EVENT;			// FBF_PRESS_EVENT  0x80  Markierung das es eine Rastende Taste ist
 		FBFTaste2Arr(key, T_DOWN);
 	}
 }

@@ -1149,10 +1149,10 @@ const uint8_t cBmzArg1						= 0x01;							  // 36 01=>BMZ-Zeit uebernehmen; 02=>
 	// ***** 128 Bytes Start FLASH_DF_BLOCK_8   (0010 0100 - 0010 017F)
 	const uint8_t szProject[64]	= "Projekt";
 	const uint8_t szFile[64]		= "Unbekannt";	//Dateiname Projekt.sm4
-	// ***** 128 Bytes Start FLASH_DF_BLOCK_10   (0010 0180 - 0010 01FF) // Unbenutzt
+	// ***** 128 Bytes Start FLASH_DF_BLOCK_12   (0010 0180 - 0010 01FF) // Laufzeitzustand
 	const uint8_t szN6[128]						= "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
 
-	// ***** 256 Bytes Start FLASH_DF_BLOCK_12   (0010 0200 - 0010 02FF)
+	// ***** 256 Bytes Start FLASH_DF_BLOCK_16   (0010 0200 - 0010 02FF)
 	const uint8_t LzDef[256] = {
 				0,0,0,3,0,2,0,0,0,0,0,0,4,0,1,0,1,0,0,0,0,0,0,0,7,0,0,5,0,6,0,3, //  0-31
 				0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, //  32-63

@@ -15,6 +15,8 @@
 #include <stdbool.h>			// bool
 #include <limits.h>
 
+#include "long_reset.h"
+
 #include <r_rtc_rx_if.h>	// R_RTC_Read
 
 #include "meldungen.h"		// MELDUNG_T
@@ -699,6 +701,7 @@ void InitAnzeige(void) {
 	StoppTimer(m_Timer_special_state);
 
 	// LED-Betrieb und HGB zu Beginn an
+printDbg("TRC1030 InitAnzeige LED_Btr ","tLED_ON");
 	FT_Anzeige_LED(LED_Btr, tLED_ON);
 	HGB_on(DO_TIMEOUT);
 	
@@ -747,7 +750,7 @@ void ProcessAnzeige(void) {
 	checkLastline();
 
 	// Wenn HGB-Timeout und Uhrzeit/Cursor in letzter Zeile und nicht Drahtbruchcheck (fuer konstanteren Stromverbrauch) und kein special_state dann HGB aus
-	if (future_state.is_hgb_timeout && display_state.printed_lastline.lastline == lastline_cursor_time && !sysconpro_config.DrahtbruchcheckAktiv() && !is_in_level(display_state.current_ebene, (enum lvl)(di | lt | ge | hi | co))) {
+	if (future_state.is_hgb_timeout && display_state.printed_lastline.lastline == lastline_cursor_time && !GetSetIsVdSSpannungsueberwachung(GET_STATUS, false) && !is_in_level(display_state.current_ebene, (enum lvl)(di | lt | ge | hi | co))) {
 		future_state.is_hgb_timeout = false;
 		FT_Anzeige_LED(LED_HGB_Generic, tLED_OFF);
 	}
@@ -1385,13 +1388,18 @@ void checkLEDs(void) {
 		if (((current_IFStatus & LED_STOER_STATI) && !(old_IFStatus & LED_STOER_STATI)) || (BmzIfStatus && !BmzIfStatusOld)) {
 			if (is_device(devFBF_C))
 				FT_Anzeige_LED(LED_Stoerung, tLED_1HZ);
-			else
+			else {
 				FT_Anzeige_LED(LED_Btr, tLED_OFF);
-		} else if ((!(current_IFStatus & LED_STOER_STATI) && (old_IFStatus & LED_STOER_STATI)) || (BmzIfStatusOld && !BmzIfStatus)) {
+				printDbg("TRC1032 checkLEDs LED_Btr ","tLED_OFF");
+			}
+		} else if (!(current_IFStatus & LED_STOER_STATI) && !BmzIfStatus
+				&& ((old_IFStatus & LED_STOER_STATI) || BmzIfStatusOld)) {
+			// Erst Entwarnung anzeigen, wenn beide Fehlerquellen frei sind.
 			if (is_device(devFBF_C) && display_state.current_meldungen_in_logischer_ebene.num_stoerung == 0) {
 				FT_Anzeige_LED(LED_Stoerung, tLED_OFF);
 			} else {
 				FT_Anzeige_LED(LED_Btr, tLED_ON);
+				printDbg("TRC1033 checkLEDs LED_Btr ","tLED_ON");
 			}
 		}
 		old_IFStatus = current_IFStatus;
@@ -2328,7 +2336,7 @@ void checkLastline(void) {
 	} else if (current_lastline & lastline_daitem_bmz_rueckstellen) {
 			printDbgLevel(DebugAnzeigeInfo, "checkLastline ", "BMZ Rueckstellen");
 			if (display_state.printed_lastline.lastline != lastline_daitem_bmz_rueckstellen || future_state.do_reprint_lastline) {
-				display_state.printed_lastline.lastline = lastline_leitungsstoerung_bmz;
+				display_state.printed_lastline.lastline = lastline_daitem_bmz_rueckstellen;
 				DispClrLine(lastline());
 				DispString(lastline(), 0, "2s Taste \x15: BMZ rückst.");
 			}
@@ -2466,7 +2474,7 @@ lastline_t getCurrentLastline(void) {
 				&& (display_state.current_meldungen_in_logischer_ebene.num_alarm > 0
 						|| display_state.current_meldungen_in_logischer_ebene.num_voralarm > 0//SH250130 Voralarme auch rückstellbar
 						|| display_state.current_meldungen_in_logischer_ebene.num_revision > 0//SH250130 Revisionsalarme auch rückstellbar
-						|| display_state.current_meldungen_in_logischer_ebene.num_stoerung > 0)) {
+						/*|| display_state.current_meldungen_in_logischer_ebene.num_stoerung > 0*/)) {	// MS261021: Bei Stoerung nicht. Ist nicht sicher ueber BMZ Rueckstellen rueckstellbar
 			current |= lastline_daitem_bmz_rueckstellen;
 	}
 
@@ -2525,11 +2533,12 @@ void getMoreLastlineInfo(lastline_t lastline, uint8_t *address, tmUnix_t *timeou
 			else
 				*address = NextBMZ(BmzIfStatus);
 			break;
+		case lastline_address_fail_ugis:
 		case lastline_address_double_ugis:
 			if (!address)
-				printDbgLevel(DebugAnzeigeWarning, "getMoreLastlineInfo: keine Adresse fuer Adresse doppelt UGIS", "");
+				printDbgLevel(DebugAnzeigeWarning, "getMoreLastlineInfo: keine Adresse fuer UGIS-Adressfehler", "");
 			else
-				*address = cMyAdr;
+				*address = cMyAdr; // Beide Fehler betreffen das eigene Geraet.
 			break;
 		case lastline_smartryx_revision:
 			if (!timeout)
@@ -2588,7 +2597,7 @@ void printUhrzeitOrCursor(void) {
 		}
 		// 2 Zeichen muessen blinken. Deshalb einmal normal : und einmal . zwischen Minute und Sekunde
 		if (is_second_switch) 
-			s_uhrzeit_cursor[sizeof(szRtcTime) - 4] = '.';
+			s_uhrzeit_cursor[sizeof(szRtcTime) - 4] = 0x1C; // 0x1C ist der untere Teil des Doppelpunkts
 	} else {
 		printDbgLevel(DebugAnzeigeInfo, "printUhrzeitOrCursor ", "Keine Uhrzeit und kein Cursor anzeigen");
 	}
@@ -2750,6 +2759,7 @@ void FT_Anzeige_LED_Dbg(enum led_types led, zus_t state, const char *funcname, c
 #else
 void FT_Anzeige_LED(enum led_types led, zus_t state) {
 #endif
+
 	memset(dbg_msg, 0, sizeof(dbg_msg));
 	// moegliche states: tLED_OFF, tLED_ON, tLED_1HZ
 	switch (led) {
@@ -3304,13 +3314,38 @@ int MakeLightshowFBFC() {
 int DispFatInformation(void)
 {
 	static int which_iteration = 0;			// Welche Iteration der Funktion?
+	bool longReset = LongResetWasDetected();
+	if (!longReset && which_iteration == 0) {
+		which_iteration = 4;
+	}
+
 	char s_buffer[DISP_WIDTH + 1] = {0};// Ein Puffer fuer alle Texte
 	int delay;													// Wartezeit bis zum naechsten Aufruf
 	bool is_fbf_c_line_free = false;		// Zeile 3 bei FBF-C frei fuer Terminierung BMZ aktiv/inaktiv? (nur wenn nicht "Nur FBF-B-Funktionen!")
-
+LongResetWasDetected();
 	switch (which_iteration)
 	{
 		case 0:
+			SetLed(SUMMER, tSuON);
+			LedTask();
+			which_iteration++;
+			return 100;
+		case 1:
+			SetLed(SUMMER, tSuOFF);
+			LedTask();
+			which_iteration++;
+			return 50;
+		case 2:
+			SetLed(SUMMER, tSuON);
+			LedTask();
+			which_iteration++;
+			return 100;
+		case 3:
+			SetLed(SUMMER, tSuOFF);
+			LedTask();
+			which_iteration++;
+			return 50;
+		case 4:
 					DispClrScr();
 
 					/// Erste Zeile erste Seite
@@ -3376,7 +3411,7 @@ int DispFatInformation(void)
 
 					which_iteration++;
 					return 5;//in 5ms next??
-		case 1://Lauflicht/alle LEDs an
+		case 5://Lauflicht/alle LEDs an
 					delay = MakeLightshow();//return: UGISAdr in sec
 
 					//erster Aufruf MakeLightshow: UGISAdr in sec nur warten
@@ -3397,7 +3432,7 @@ int DispFatInformation(void)
 						//CommTxString(COM1, "\tIteration1.2: LEDs und Summer an(3sec)");CommTxShort(COM1, 3000);//
 						return 3000;//in 3sec next iteration2 (solange Summer und LEDs an)
 					}
-		case 2://3sec
+		case 6://3sec
 					DispClrScr();
 					SetLed(SUMMER, tSuOFF);//
 					LedTask();
@@ -3421,7 +3456,7 @@ int DispFatInformation(void)
 					which_iteration++;
 					//CommTxString(COM1, "\tIteration2:Su=aus, text:");CommTxShort(COM1, 4000);//
 					return 4000;//in 4sec next iteration3 (solange Text anzeigen, Summer aus, LEDs nioch an)
-		case 3:
+		case 7:
 
 					which_iteration = 0;
 					RestoreLeds(true);//interne SM4-LEDs
