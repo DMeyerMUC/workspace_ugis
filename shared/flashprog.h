@@ -109,6 +109,7 @@ Section DeviceConfig ==> eigenes Gerät  2048 Bytes
 #define START_selfPrjInfo		FLASH_DF_BLOCK_8   	// 0x00100100 Projekt_Name Dateiname unter dem das Projekt gespeichert ist
 #define START_LIVESTATE			FLASH_DF_BLOCK_12		// 0x00100180 gesicherte Variablen, LED-Zustaende, Contrast... DM240228 START_LIVESTATE
 #define START_selfLZ	   		FLASH_DF_BLOCK_16  	// 0x00100200 LZ Kodierung für Bosch Anpassungen
+#define OUTPUT_START_MARKER_ADDRESS FLASH_DF_BLOCK_24 // 0x00100300 - 0x0010031F, 32 Bytes, eigener Loeschblock fuer Ausgangsmarker
 #define START_selfProgData	FLASH_DF_BLOCK_40  	// 0x00100500 Programm Daten siehe progData_t Definition
 #define START_selfBereiche	FLASH_DF_BLOCK_44  	// 0x00100580 Definition Anzeigebereiche
 #define START_selfLicence		FLASH_DF_BLOCK_64		// 0x00100800 Lizenz Schluessel
@@ -174,6 +175,8 @@ void R_FirmwareInit(void);
 //void ReadBlock3031(void);   DM230117 obsolete
 //extern void Read_DF(void);	DM230117 obsolete
 extern void Init_DataFlash_Read(void);
+extern bool ReadOutputStartMarkers(uint8_t *markers);
+extern bool WriteOutputStartMarkers(uint8_t markers);
 //extern void flashRText(uint32_t flashAdr, uint8_t dataKTxt[]);
 //extern void flashLZ(uint32_t flashAdr, uint8_t dataLZ[]);
 //extern void flashBereiche(uint32_t flashAdr, uint8_t dataBereich[]);

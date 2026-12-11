@@ -156,6 +156,40 @@ static bool FbfCentralKey(uint8_t key)
 	}
 }
 
+#define FBF_RETAINED_MAGIC 0x46424601UL
+#define FBF_RETAINED_KEY_COUNT (Taste_Alarmierung_Ab + 1)
+
+#pragma section B BLongReset
+static struct {
+	uint32_t magic;
+	uint32_t ledValid;
+	uint8_t leds[LED_MAX + 1];
+	uint8_t keys[FBF_RETAINED_KEY_COUNT]; // 0 = unbekannt, 1 = T_UP, 2 = T_DOWN
+} fbfRetained;
+#pragma section
+
+static const struct {
+	uint8_t key;
+	uint8_t led;
+} fbfLatched[] = {
+	{ Taste_Akustik, LED_Key_AK },
+	{ Taste_UE_Ab, LED_Key_UE_Ab },
+	{ Taste_Brandfall, LED_Key_BF },
+};
+
+static bool fbfRetainedReady;
+static bool fbfRetainedRestored;
+static uint32_t fbfPendingRestoredLeds;
+
+bool FbfRetainedMaster(void)
+{
+#ifdef BMZ_AlterRedBus
+	return false;
+#else
+	return sysconpro_config.UGISBusAktiv() && deviceConfig->cUGISAdr == 1;
+#endif
+}
+
 void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed)  // Taste in das Array eintragen  toRed = false wenn die Taste ueber UGISBus kommt (sonst LOOP)
 {																																			// FBF Taste ==> deviceA ==> UGISBus ==> deviceB ==> BMZ
 	int i;
@@ -177,6 +211,8 @@ void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed)  // Taste i
 			ArrFBFData[i].FBFOutState = OutState;//SH241212 nicht beide Status ablegen nur den überschreiben
 			if (sysconpro_config.BMZSchnittstelleAktiv())	SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Local, ON);	//SH260928
 			if ((toRed == true) && !FbfCentralKey(OutElement) && sysconpro_config.UGISBusAktiv()) SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, ON);	//SH260928
+			if (fbfRetainedReady && FbfRetainedMaster() && OutElement < FBF_RETAINED_KEY_COUNT && OutState <= T_DOWN)
+				fbfRetained.keys[OutElement] = OutState + 1;
 			FbfRasterSichern(OutElement,OutState);
 			//CommTxString(COM1, "***schon drin");//
 			return;
@@ -196,6 +232,8 @@ void FBFKey2Arr(uint8_t OutElement, uint8_t OutState, uint8_t toRed)  // Taste i
 			SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Local, ON);	  // Taste wird an BMZ an diesem Geraet gesendet: Platz besetzt
 			if ((toRed == true) && !FbfCentralKey(OutElement) && sysconpro_config.UGISBusAktiv()) 		// Geraet ist im UGISBus Taste wird weitergereicht
 				SetByte(&ArrFBFData[i].FBFOutProcess, BMZ_Ugis, ON);	    // Taste wird ueber UGISBus weitergereicht
+			if (fbfRetainedReady && FbfRetainedMaster() && OutElement < FBF_RETAINED_KEY_COUNT && OutState <= T_DOWN)
+				fbfRetained.keys[OutElement] = OutState + 1;
 			FbfRasterSichern(OutElement,OutState);
 			//CommTxString(COM1, " an Platz,Process:");CommTxChar(COM1, i);CommTxChar(COM1, ArrFBFData[i].FBFOutProcess);//
 			printDbgFbfArr(DebugInternalInfo, "DBG3801 idx =   FBFTaste2Arr   : ", i, OutElement, OutState);
@@ -564,6 +602,19 @@ void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed)  // LED->Arra
 			return;
 	}
 	StateFbfLedSet(InElement, InState);
+	if (isFbfLed || (InElement != DISPLAY_RESET && InElement != HGB)) {
+		uint32_t mask = (uint32_t)1u << InElement;
+		fbfPendingRestoredLeds &= ~mask;
+		if (fbfRetainedReady && FbfRetainedMaster()) {
+			fbfRetained.leds[InElement] = (InState == tLED_RESET_NO_TIMER &&
+				InElement == LED_BMZ_Rueck) ? tLED_OFF : InState;
+			fbfRetained.ledValid |= mask;
+			for (i = 0; i < sizeof(fbfLatched) / sizeof(fbfLatched[0]); ++i) {
+				if (fbfLatched[i].led == InElement && InState <= tLED_ON)
+					fbfRetained.keys[fbfLatched[i].key] = InState + 1;
+			}
+		}
+	}
 	//Wenn UEab kein UEpruefen(egal wer abgeschaltet)
 	if(InElement== LED_UE_Ab)//SH260707
 	{
@@ -617,6 +668,61 @@ void FBF2LedArr(uint8_t InElement, uint8_t InState, uint8_t toRed)  // LED->Arra
 	}
 	//CommTxString(COM1, " ERROR Array voll");//
 	printDbgLevel(DebugFrontendDebug,"ERR2002 FBF2LedArr() ArrFBFData[] voll ",0);//SH261013
+}
+
+bool RestoreFbfMasterState(void)
+{
+	uint8_t i;
+
+	if (!FbfRetainedMaster())
+		return false;
+	if (fbfRetainedReady)
+		return fbfRetainedRestored;
+
+	if (fbfRetained.magic != FBF_RETAINED_MAGIC) {
+		memset(&fbfRetained, 0, sizeof(fbfRetained));
+		fbfRetained.leds[LED_Btr] = StateFbfLed[LED_Btr];
+		fbfRetained.ledValid = (uint32_t)1u << LED_Btr;
+		fbfRetained.magic = FBF_RETAINED_MAGIC;
+		fbfRetainedReady = true;
+		return false;
+	}
+
+	for (i = 0; i <= LED_MAX; ++i) {
+		uint32_t mask = (uint32_t)1u << i;
+		if (!(fbfRetained.ledValid & mask))
+			continue;
+
+		if (i < FBF_HEARTBEAT_LED_COUNT) {
+			FBF2LedArr(i, fbfRetained.leds[i], false);
+#ifndef deviceFAT6
+			if (i == LED_Btr && get_keyboard() == devFBF_FT)
+				FT_Set_LED(devFBF_FT, LED_FBF_Betrieb, (zus_t)fbfRetained.leds[i]);
+#endif
+		} else {
+			StateFbfLedSet(i, fbfRetained.leds[i]);
+			fbfPendingRestoredLeds |= mask;
+		}
+	}
+
+	for (i = 0; i < sizeof(fbfLatched) / sizeof(fbfLatched[0]); ++i) {
+		uint8_t key = fbfLatched[i].key;
+		uint8_t led = fbfLatched[i].led;
+		uint8_t savedState = fbfRetained.keys[key];
+		if (savedState == 0 && (fbfRetained.ledValid & ((uint32_t)1u << led)))
+			savedState = (fbfRetained.leds[led] == tLED_ON ? T_DOWN : T_UP) + 1;
+		if (savedState >= T_UP + 1 && savedState <= T_DOWN + 1)
+			FBFKey2Arr(key, savedState - 1, false);
+	}
+
+	// Momentane Befehle nach einem Neustart freigeben.
+	fbfRetained.keys[Taste_Summer_Ab] = T_UP + 1;
+	fbfRetained.keys[Taste_Alarmierung_Ab] = T_UP + 1;
+	fbfRetainedRestored = true;
+	fbfRetainedReady = true;
+	FBFKey2Arr(Taste_UE_Pruefen, T_UP, false);
+	FBFKey2Arr(Taste_BMZ_Rueck, T_UP, false);
+	return true;
 }
 
 void FBFLed2Arr(unsigned char InElement, unsigned char InState)  // BMZ sendet FBF LED Zustand via Interface
@@ -713,6 +819,16 @@ int NewStat4FBF(uint8_t* InElement, uint8_t* InState)	   // FBF Status (LED) Aus
 			fbfPendingHeartbeatLeds &= (uint16_t)~mask;
 			*InElement = i;
 			*InState = fbfHeartbeatLeds[i];
+			return true;
+		}
+	}
+
+	for (i = FBF_HEARTBEAT_LED_COUNT; fbfPendingRestoredLeds && i <= LED_MAX; ++i) {
+		uint32_t mask = (uint32_t)1u << i;
+		if (fbfPendingRestoredLeds & mask) {
+			fbfPendingRestoredLeds &= ~mask;
+			*InElement = i;
+			*InState = StateFbfLed[i];
 			return true;
 		}
 	}

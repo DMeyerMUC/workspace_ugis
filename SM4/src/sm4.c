@@ -280,6 +280,8 @@ void main(void) {
 	InitRtc();								// Realtime Clock am Ende damit oszi stabil  //DM220106 dauert 2 Sekunden warum?
 	InitHardware();						// Hardware spezifische Funktionen initialisieren
 	InitAnzeige();
+	if (FbfRetainedMaster())
+		ProcessMemLiveState();
 	debugInterfaceInfo();			// Schnittstellen Informationen auf der DEBUG Schnittstelle ausgeben
 	ResetWatchdog();					// Watchdog starten
 	InitPagerInterface();			// ESPA Interface Initialisieren

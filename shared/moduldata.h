@@ -171,6 +171,8 @@ extern void InitFBFData();								// FBF Daten Initialisieren
 void ReceiveFbfHeartbeatLeds(uint16_t ledBits);
 //DM261204 obsolete		void ReceiveUgisLedStatus(unsigned char *data);
 bool FbfIsController(void);
+bool FbfRetainedMaster(void);
+bool RestoreFbfMasterState(void);
 void FbfButtonEvent(uint8_t key, uint8_t pressed);
 #define FBF_KEY_CMD_LEGACY_SIZE 7u
 #define FBF_KEY_CMD_SIZE 8u

@@ -64,6 +64,74 @@ typedef struct MemWorkState MemWorkState_t;
 uint8_t RestoreOldLedstate=false; //nur einmalig alle alten LED-Zust. wiederherstellen
 #endif
 
+static const uint32_t OUTPUT_START_MARKER_MAGIC = 0x4C524D31UL;
+
+typedef struct {
+	uint32_t magic;
+	uint32_t inverse_magic;
+	uint32_t markers;
+	uint32_t inverse_markers;
+	uint32_t version;
+	uint32_t inverse_version;
+	uint32_t reserved[2];
+} output_start_marker_record_t;
+
+bool ReadOutputStartMarkers(uint8_t *markers)
+{
+	output_start_marker_record_t record;
+	if (markers == NULL)
+		return false;
+	memcpy(&record, (const void *)OUTPUT_START_MARKER_ADDRESS, sizeof(record));
+	if (record.magic != OUTPUT_START_MARKER_MAGIC
+			|| record.inverse_magic != ~OUTPUT_START_MARKER_MAGIC
+			|| record.inverse_markers != ~record.markers
+			|| record.version != 1UL
+			|| record.inverse_version != ~1UL
+			|| (record.markers & ~0x03UL) != 0)
+		return false;
+	*markers = (uint8_t)record.markers;
+	return true;
+}
+
+bool WriteOutputStartMarkers(uint8_t markers)
+{
+	flash_access_window_config_t access;
+	flash_err_t error;
+	output_start_marker_record_t record;
+	uint8_t block[32];
+	uint8_t markers_to_write = markers;
+	if ((markers_to_write & (uint8_t)~0x03u) != 0)
+		return false;
+	if (!ReadOutputStartMarkers(&markers))
+		memset(&record, 0xFF, sizeof(record));
+	else
+		memcpy(&record, (const void *)OUTPUT_START_MARKER_ADDRESS, sizeof(record));
+	record.magic = OUTPUT_START_MARKER_MAGIC;
+	record.inverse_magic = ~OUTPUT_START_MARKER_MAGIC;
+	record.markers = markers_to_write;
+	record.inverse_markers = ~((uint32_t)markers_to_write);
+	record.version = 1UL;
+	record.inverse_version = ~1UL;
+	memcpy(block, &record, sizeof(block));
+	error = R_FLASH_Open();
+	if (error != FLASH_SUCCESS)
+		return false;
+	access.read_en_mask = 0xFFFF;
+	access.write_en_mask = 0xFFFF;
+	if (R_FLASH_Control(FLASH_CMD_ACCESSWINDOW_SET, &access) != FLASH_SUCCESS
+			|| R_FLASH_Erase((flash_block_address_t)OUTPUT_START_MARKER_ADDRESS, 1) != FLASH_SUCCESS
+			|| R_FLASH_Write((uint32_t)block, OUTPUT_START_MARKER_ADDRESS, sizeof(block)) != FLASH_SUCCESS) {
+		access.write_en_mask = 0x0000;
+		R_FLASH_Control(FLASH_CMD_ACCESSWINDOW_SET, &access);
+		R_FLASH_Close();
+		return false;
+	}
+	access.write_en_mask = 0x0000;
+	R_FLASH_Control(FLASH_CMD_ACCESSWINDOW_SET, &access);
+	R_FLASH_Close();
+	return memcmp((const void *)OUTPUT_START_MARKER_ADDRESS, block, sizeof(block)) == 0;
+}
+
 void InitMemLiveState(void)//bei boot pruefen ob Werte gueltig -> Werte aus Speicher ruecksichern oder Standard herstellen 128Byte
 {
 #ifndef deviceFAT6//FAT6 EOL
@@ -128,7 +196,8 @@ void InitMemLiveState(void)//bei boot pruefen ob Werte gueltig -> Werte aus Spei
 	printDbgLevelHex(DebugError, "DBG6083 InitMemLiveState Set ContrastValue  ",ft.ContrastValue);
 	SetContrast(ft.ContrastValue);			//DM240308 Wenn ContrastValue initialisiert, dann muss der Kontrast gesetzt werden
 
-	ProcessMemLiveState();//SH260922 sofort LEDs wieder herstellen(bevor UGIS laeuft
+	if (!FbfRetainedMaster())
+		ProcessMemLiveState();//SH260922 sofort LEDs wieder herstellen(bevor UGIS laeuft
 
 #endif
 }
@@ -146,6 +215,8 @@ void ProcessMemLiveState(void) {	//Zyklisch prüfen ob reale Werte anders als in
 	} OldFlashSpeicher;
 
 	level_t current_ebene = get_current_ebene();
+	if (RestoreOldLedstate && RestoreFbfMasterState())
+		RestoreOldLedstate = false;
 	if (current_ebene == lvl_lampentest || current_ebene == lvl_dispfatinformation)//SH240508 erst spaeter
 		return;
 	memcpy(OldFlashSpeicher.BlockArray, (const void*)START_LIVESTATE,128); //DM240309 Erst kopieren dann prüfen

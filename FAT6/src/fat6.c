@@ -258,6 +258,7 @@ void main(void)
 	myDisplay  = devFAT6;
 	myKeyboard = devFAT6;
 	InitFBF6();   							// MZ210507 the green led in Fbf is activ.
+	RestoreFbfMasterState();
 	InitRuhetext();							//
 	deviceId2Str();
 	if (false == fastStartActive)	// Kein Schnellstart
