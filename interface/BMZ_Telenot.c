@@ -32,10 +32,7 @@
 	const unsigned char devFab[5] 	= "TELN ";
 	const unsigned char devBMZ[5] 	= "HI40 ";
 	const unsigned char devVer[1] 	= "b";
-	const uint8_t LicenceBmzBit 		= 35;			 			// 15     DM250408 Licence Id Nummer ==> Bit in der Lizenzierung
-	#if BS_Version>5
-		#error "ERROR noch kein LicenceBmzBit vergeben: nicht 35"	//SH260728 Fehler beim compilieren erzeugen
-	#endif
+	const uint8_t LicenceBmzBit 		= 21;			 			// 15     DM250408 Licence Id Nummer ==> Bit in der Lizenzierung
 #pragma section
 
 #ifndef  BMZ_Telenot

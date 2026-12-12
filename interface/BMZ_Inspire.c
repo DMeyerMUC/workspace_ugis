@@ -30,6 +30,9 @@
  * 				Gaensefuesschen unten, Gaensefuesschen oben, á bei Texten raus. Diese werden dann im Umlaute umgewandelt.
  *			- Immer nach #define gehen (NF: 1 Byte, Inspire: 2 Byte). Ist aber auch doof.
  * AuswertStatusWord() fehlt: B>FSab
+ *
+ * Netzstoerung kommt(~3sec) geht nur bei BMZr(bleibt auch an BMZ stehen)
+ * Akkustoerung wird nicht erkannt von BMZ = nicht an SM4
  */
 
 //alle Datagrammanfänge aus II
@@ -1497,7 +1500,7 @@ void NotifierEventDatagramm(void)//Datagrammanfang ">IE..." = Event
 		case MAINS_PSU_FAILURE:
 		case PSU_CHARGER_FAULT:
 						NotifierMsg.cModus = SET_SYSTEMSTOERUNG;
-						strcpy(NotifierMsg.szGruppe, (char *)s_gruppe_stoerung_netz);
+						strcpy(NotifierMsg.szGruppe, (char *)s_gruppe_stoerung_netz);		//Netzstoerung wird erkannt aber erst bei BMZr zurückgesetzt!!
 						strcpy(NotifierMsg.szMelder, (char *)s_melder_000);
 						strcpy(NotifierMsg.szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
 						strcpy(NotifierMsg.szText2, (char *)s_netz[currentLanguage]);

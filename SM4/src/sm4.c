@@ -103,10 +103,10 @@ return;
       uint8_t k = ((tstmsg / 4) - 1) % 24;
       if (k < 12) {
           StateFbfLedSet(k, tLED_ON);
-          printDbgInt("TRC1020 ProcessTest tLED_ON   Nr ",k,2);
+          printDbgInt("TRC1022 ProcessTest tLED_ON   Nr ",k,2);
       } else {
           StateFbfLedSet(k - 12, tLED_OFF);
-          printDbgInt("TRC1020 ProcessTest tLED_OFF  Nr ",k - 12,2);
+          printDbgInt("TRC1023 ProcessTest tLED_OFF  Nr ",k - 12,2);
       }
   }
 

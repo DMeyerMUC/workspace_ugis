@@ -752,11 +752,12 @@ int NewFBFStat2FBF(char* szFBF)//FBF-Led ArrFBFData -> szFBF fuer UGISBus
 	{
 		if (ArrFBFData[i].FBFInProcess & BMZ_Ugis)
 		{
-			if(UgisDeviceContent==1)//SH261111 gibt nur FATs = interessiert keinen
+			// Wartungsmodus ist geraeteuebergreifend. SIT und WebAccessor koennen auch FBF-Zustaende senden.
+			if (UgisDeviceContent == 1 && ArrFBFData[i].FBFInElement != State_Wartungsmodus
+					&& !is_device(devSIT_FT) && !is_device(devWA_FT))
 			{
-				ArrFBFData[i].FBFInProcess = false;
-				SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, OFF);//unnoetig weil bereits=false?
-				return false;
+				SetByte(&ArrFBFData[i].FBFInProcess, BMZ_Ugis, OFF);
+				continue;
 			}
 			szFBF[0] = 0x30 + i;
 			SplittByte(sp,ArrFBFData[i].FBFInElement);

@@ -3475,10 +3475,10 @@ LongResetWasDetected();
 //Leitungsstoerung BMZ:
 void LeitungsstoerungOn(void) {//ich habe LeitungsstoerungBMZ
 	if (!(GetSetResetIFStatus(GET_STATUS, IFSTAT_DUMMY) & ERR_BMZ)) {
-		printDbgLevel(DebugError, "ERR032 LeitungsstörungOn ", "On");//ok
+		printDbgLevel(DebugError, "ERR032 LeitungsstoerungOn ", "On");//ok
 		//CommTxString(COM1, "\nLeitungsstoerung ON");//
 		GetSetResetIFStatus(SET_STATUS, ERR_BMZ);
-		SysEvent2Flash("ERR032 Leitungsstörung BMZ");
+		SysEvent2Flash("ERR032 Leitungsstoerung BMZ");
 		SetResetMeldungLeitungsstoerung(deviceConfig->cUGISAdr,uSET);//Meldung erstellen
 	}
 	LeitungsstoerungDevOn(deviceConfig->cUGISAdr);
@@ -3486,7 +3486,7 @@ void LeitungsstoerungOn(void) {//ich habe LeitungsstoerungBMZ
 
 void LeitungsstoerungOff(void) {
 	if (GetSetResetIFStatus(GET_STATUS, IFSTAT_DUMMY) & ERR_BMZ) {
-		printDbgLevel(DebugError, "INF019 Leitungsstörung ", "Off");
+		printDbgLevel(DebugError, "INF019 Leitungsstoerung ", "Off");
 		//CommTxString(COM1, "\nLeitungsstoerung OFF");//
 		GetSetResetIFStatus(RESET_STATUS, ERR_BMZ);
 		SysEvent2Flash("INF019 K. Leitungsstör. BMZ");
@@ -3498,14 +3498,14 @@ void LeitungsstoerungOff(void) {
 void LeitungsstoerungDevOn(uint8_t dev) {//diese Adr. hat Leitungsstoerung-BMZ
 	BmzIfStatusOld = BmzIfStatus;
 	Bit2Long(&BmzIfStatus, dev, ON);//setze Bit fuer Leitungsstoerung BMZ: jede Adresse hat ein Bit-> koennen auch mehrere
-	if (BmzIfStatus != BmzIfStatusOld)	printDbgLevelHex(DebugError, "§ DBG1111 set LeitungsstörungDev Gerät: ", dev);//
+	if (BmzIfStatus != BmzIfStatusOld)	printDbgLevelHex(DebugError, "§ DBG1111 set LeitungsstoerungDev Gerät: ", dev);//
 }
 
 void LeitungsstoerungDevOff(uint8_t dev) {
 	BmzIfStatusOld = BmzIfStatus;
 	Bit2Long(&BmzIfStatus, dev, OFF);
 	if (BmzIfStatus != BmzIfStatusOld){
-		printDbgLevelHex(DebugError, "§ DBG1111 LeitungsstörungDev klar Gerät: ", dev);
+		printDbgLevelHex(DebugError, "§ DBG1111 LeitungsstoerungDev klar Gerät: ", dev);
 	}
 }
 

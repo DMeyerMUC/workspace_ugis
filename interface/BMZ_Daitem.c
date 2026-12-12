@@ -35,6 +35,8 @@
  * SH260324 Sirenenstatus im UGIS verteilen(an allen als Relais8 auskoppeln-> verdrahtet auf Eingang) Herr Netzer gewünscht
  * 					cModus/MsgUpdate() zu bestehender Meldung nur aendern wenn neuer Status hoehere Prio! (HM in Feuer -> Tür oeffnen=Stoerung)
  * SH261015 Wenn Meldung suchen: nach Msg inkl. Offset suchen
+ * SH261209 Sammelstoe/-absch/Sabo... mit BMZ-Nummer falls Slave
+ * SH261210 Bugfix: Netzstoerung kam nicht
  */
 
 /*TODO:
@@ -213,7 +215,7 @@ uint8_t MyRxData[8];
 uint8_t MyTxData[8];
 uint8_t PollCount=4;//SH240208 gleich nach Init() Poll senden																//Zaehler sekunden Poll ausloesen
 uint16_t CANPOLL_TIME_READ = 0; 									//Zaehler sekunden Poll ausloesen
-uint8_t batterie_stoerung = 0;  //MZ211001 Schwache Batterie ist ein speziale Stoerung in Daitem. die Stoerung liegt in Byte[4] nicht Byte[3]
+//uint8_t batterie_stoerung = 0;  //MZ211001 Schwache Batterie ist ein speziale Stoerung in Daitem. die Stoerung liegt in Byte[4] nicht Byte[3]
 uint8_t CanFirstStart = true;
 uint8_t EreignisNummer=1;													//Zaehler in Ereignisspeicher der BMZ -> intern "hv"
 uint16_t StMa=0;																	//Zaehler ProcessBMZ() -> alle 600 pruefen ob eetwas zu senden
@@ -274,9 +276,8 @@ extern void OffsetAddieren(MELDUNG_T *MyMsg);			// Offset wird auf die szGruppe 
 const unsigned char devProt[4] ="PRO ";	  	// 0..3   Kennung Geraete Information
 const unsigned char devFab[5]  ="DAIT ";		// 4..8   ID Hersteller
 const unsigned char devBMZ[5]  ="D24H ";		// 9..13  ID Zentrale
-//const unsigned char devVer[1]  ="e";			  // SH240419 Texte der Reihe nach anfordern
 const unsigned char devVer[1]  ="f";			  // SH251027...251219 test sirenen an/aus
-
+//const unsigned char devVer[1]  ="z";			  //test Akku/Netzstoerung
 const uint8_t LicenceBmzBit = 1;			 			// 15     DM250408 Licence Id Nummer ==> Bit in der Lizenzierung
 
 #pragma section
@@ -827,15 +828,16 @@ void CanReceiveId0001(void)//aus MBX_3 ID=08
 															//Bi7 oder 0x00: => Systemereignis
 															if(MyRxData[3] == 0x80 || MyRxData[3] == 0x00)		// Systemstoerungen
 															{
+																//CommTxString(COM1, "\tSysEintrag:");//
 																if(IstTelFuerFat_system()==false)//Eintrag gabs schon SH240426
 																{
-																	//CommTxString(COM1, "\tSysEintrag gibts schon: Abbruch----");//
+																	//CommTxString(COM1, " ->SysEintrag gibts schon: Abbruch----");//
 																	EreignisNummer++;																															//naechster Eintrag
 																	CanWriteSendBuffer(0x0b, 0x01, 0x02, EreignisNummer, 0x00, 0x0, MBX_8);				// naechster Eintrag
 																	CanSendBuffer();	//MZ210226, send here the data by can bus
 																	return;//kein Text abfragen
 																}
-																//else CommTxString(COM1, "\tSysEintrag erstellen----");//
+																//else CommTxString(COM1, " ->SysEintrag erstellt");//
 															}
 
 															switch(EventTable_new[EreignisNummer].cModus)//dieses eben erstellte Ereignis
@@ -1057,14 +1059,14 @@ void CanReceiveId0101(void)//aus MBX_2 ID=108
 			//Bit1=Netzausfall
 			//Bit3=Alarm(Einbruch)
 			//Bit4=Stoerung
-			if((MyRxData[3] & 0x10)==0)
+			//if((MyRxData[3] & 0x10)==0)war bisher
+			if(!(MyRxData[3] & 0x02) && !(MyRxData[3] & 0x10))//Netzstoe oder Stoe SH261210
 			{
-				//CommTxString(COM1, ",keine Stoerungen");//
+				//CommTxString(COM1, "\t\tgibt keine Stoerungen:");CommTxChar(COM1, MyRxData[3]);//
 				StoerungReset(cMyAdr, bmzstoerReset);
-				if(batterie_stoerung)batterie_stoerung = 0;//SH230807
+				//if(batterie_stoerung)batterie_stoerung = 0;//SH261210 kann weg nie genutzt
 				//SetSammelStoerung(0);//Wozu Sammelstoerung?
 			}
-			//else CommTxString(COM1, ",Stoerungen");//
 			//else SetSammelStoerung(1);//Wozu Sammelstoerung?
 			//Byte4 Bit7: Sabo
 /*SH230807 raus
@@ -1509,31 +1511,35 @@ bool IstTelFuerFat_system(void)// Systemstoerungen
 							strcpy(NeuerEintrag.szMelder, s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
 							//strcpy(szText2,"Melderausfall       ");
-							sprintf(szText2, "Melderausfall BMZ:%i", cMyAdr);//SH261019 Adr. hinzu
+							sprintf(szText2, "Melderausfall BMZ%i", cMyAdr);//SH261019 Adr. hinzu
 							break;
 	//Stoerung Akku
 	case		0x0e	:	//Akku Aausfall
 	case		0x7C	:	//Ladeschaltung
 	case		0x7D	:	//Akku Ri zu hoch
-	case 		0x81	: //Akku BMZ abgeklemmt - nicht in Doku
+	case 	0x81	: //Akku BMZ abgeklemmt - nicht in Doku
+							//CommTxString(COM1, "\tAkkuausfall:");CommTxChar(COM1,MyRxData[5] );//
 							NeuerEintrag.Nr = EreignisNummer;
 							NeuerEintrag.cModus = SET_SYSTEMSTOERUNG;
 							strcpy(NeuerEintrag.szGruppe, (char *)s_gruppe_stoerung_batterie);
 							strcpy(NeuerEintrag.szMelder, (char *)s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-							strcpy(szText2, (char *)s_batterie[currentLanguage]);
+							//strcpy(szText2, (char *)s_batterie[currentLanguage]);
+							sprintf(szText2, "%s BMZ%i",(char *)s_batterie[currentLanguage], cMyAdr);//SH261209 Adr. hinzu
 							fb20(szText2);
-							batterie_stoerung = 1;
+							//batterie_stoerung = 1;//kann eigentlich weg
 							break;
 	//Stoerung Netz
-	case		0x0c	:// Netzausfall
+	case		0x0c	:// Netzausfall kurz (3Sec-29min)
 	case		0x7e	:// Netzausfall < 30 min
+							//CommTxString(COM1, "\tNetzausfall:");CommTxChar(COM1,MyRxData[5] );//
 							NeuerEintrag.Nr = EreignisNummer;
 							NeuerEintrag.cModus = SET_SYSTEMSTOERUNG;
 							strcpy(NeuerEintrag.szGruppe, (char *)s_gruppe_stoerung_netz);
 							strcpy(NeuerEintrag.szMelder, (char *)s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-							strcpy(szText2, (char *)s_netz[currentLanguage]);
+							//strcpy(szText2, (char *)s_netz[currentLanguage]);
+							sprintf(szText2, "%s BMZ%i",(char *)s_netz[currentLanguage], cMyAdr);//SH261209 Adr. hinzu
 							fb20(szText2);
 							break;
 	//Stoerung TWG
@@ -1543,7 +1549,8 @@ bool IstTelFuerFat_system(void)// Systemstoerungen
 							strcpy(NeuerEintrag.szGruppe, "000000SSTWG");
 							strcpy(NeuerEintrag.szMelder, (char *)s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-							strcpy(szText2, "TWG                 ");
+							//strcpy(szText2, "TWG                 ");
+							sprintf(szText2, "TWG BMZ%i", cMyAdr);//SH261209 Adr. hinzu
 							break;
 	//Stoerung TAS
 	case		0x44	://TAS
@@ -1552,7 +1559,8 @@ bool IstTelFuerFat_system(void)// Systemstoerungen
 							strcpy(NeuerEintrag.szGruppe, "000000SSTAS");
 							strcpy(NeuerEintrag.szMelder, (char *)s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-							strcpy(szText2, "TAS Wählgerät       ");
+							//strcpy(szText2, "TAS Wählgerät       ");
+							sprintf(szText2, "TAS Wählgerät BMZ%i", cMyAdr);//SH261209 Adr. hinzu
 							break;
 	//Stoerung GSM
 	case		0x5A	://Fehler SMS
@@ -1570,7 +1578,8 @@ bool IstTelFuerFat_system(void)// Systemstoerungen
 							strcpy(NeuerEintrag.szGruppe, "000000SSGSM");
 							strcpy(NeuerEintrag.szMelder, (char *)s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-							strcpy(szText2, "GSM Modul           ");
+							//strcpy(szText2, "GSM Modul           ");
+							sprintf(szText2, "GSM Modul BMZ%i", cMyAdr);//SH261209 Adr. hinzu
 							break;
 	//Stoerung BMZ allg.
 	case		0x0A	://Funkstoerung
@@ -1579,7 +1588,8 @@ bool IstTelFuerFat_system(void)// Systemstoerungen
 							strcpy(NeuerEintrag.szGruppe, get_s_gruppe_stoerung_system(0));
 							strcpy(NeuerEintrag.szMelder, (char *)s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-							strcpy(szText2, "Zentrale            ");
+							//strcpy(szText2, "Zentrale            ");
+							sprintf(szText2, "allg.Zentrale %i", cMyAdr);//SH261209 Adr. hinzu
 							break;
 	//Stoerung Speicher
 	case		0x72	://unerwarteter Fehler
@@ -1595,7 +1605,8 @@ bool IstTelFuerFat_system(void)// Systemstoerungen
 							strcpy(NeuerEintrag.szGruppe, get_s_gruppe_stoerung_system(1));
 							strcpy(NeuerEintrag.szMelder, (char *)s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-							strcpy(szText2, "Zentrale EEPROM     ");
+							//strcpy(szText2, "Zentrale EEPROM     ");
+							sprintf(szText2, "Zentr.EEPROM BMZ%i", cMyAdr);//SH261209 Adr. hinzu
 							break;
 	//Stoerung Sicherung
 	case		0x16	://Sicherung1
@@ -1608,7 +1619,8 @@ bool IstTelFuerFat_system(void)// Systemstoerungen
 							strcpy(NeuerEintrag.szGruppe, get_s_gruppe_stoerung_system(2));
 							strcpy(NeuerEintrag.szMelder, (char *)s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-							strcpy(szText2, "Zentrale Sicherung  ");
+							//strcpy(szText2, "Zentrale Sicherung  ");
+							sprintf(szText2, "Zentr.Sicherung BMZ%i", cMyAdr);//SH261209 Adr. hinzu
 							break;
 	//Gehaeuse BMZ offen
 	case		0x14	://Deckelkontakt
@@ -1617,11 +1629,12 @@ bool IstTelFuerFat_system(void)// Systemstoerungen
 							strcpy(NeuerEintrag.szGruppe, get_s_gruppe_stoerung_system(3));
 							strcpy(NeuerEintrag.szMelder, (char *)s_melder_000);
 							strcpy(szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-							strcpy(szText2, "Zentr. Deckel offen ");
+							//strcpy(szText2, "Zentr. Deckel offen ");
+							sprintf(szText2, "Zentr.Deckel BMZ%i", cMyAdr);//SH261209 Adr. hinzu
 							break;
 
 	default	:
-		//CommTxString(COM1, "\tIstTelFuerFat_system() Unbekanne Ereignisnummer:");CommTxChar(COM1, MyRxData[5]);// als Debug
+		//CommTxString(COM1, "\tIstTelFuerFat_system() Unbekanne Ereignisnummer:");CommTxChar(COM1, MyRxData[5]);//
 		printDbgLevelInt(DebugBmzIfInfo, "\n§ Unbekannte Ereignisnummer(System):", MyRxData[5], 3);
 		EventTable_new[EreignisNummer].Nr = EreignisNummer;														// falls nicht fuer FAT damit Nr stimmt
 		break;
@@ -1660,7 +1673,9 @@ void SetSammelSabotage(uint8_t Zustand)
 		strcpy(CANMsg.szGruppe, (char *)s_gruppe_stoerung_sabotage);
 		strcpy(CANMsg.szMelder, (char *)s_melder_000);
 		strcpy(CANMsg.szText1, get_s_stoerung(LEN_21, BMZSTOERUNG));
-		strcpy(CANMsg.szText2, "SABOTAGE            ");//###BMZ-Nummer hinzu
+		//strcpy(CANMsg.szText2, "SABOTAGE            ");
+		CANMsg.szText2[0]=0;
+		sprintf(CANMsg.szText2, "Sabotage BMZ%i", cMyAdr);//SH261209 Adr. hinzu
 
 		//SH261015 suchen inkl. Offsen -> MsgAdd ohne Offset
 		memcpy(&TempMsg, &CANMsg, sizeof(CANMsg));
@@ -1695,7 +1710,9 @@ void SetSammelAbschaltung(uint8_t Zustand)
 		strcpy(CANMsg.szGruppe, "000000SADEA");
 		strcpy(CANMsg.szMelder, (char *)s_melder_000);
 		strcpy(CANMsg.szText1, "       ABSCHALTUNGEN");
-		strcpy(CANMsg.szText2, "Vorhanden           ");//###BMZ-Nummer hinzu
+		//strcpy(CANMsg.szText2, "Vorhanden           ");
+		CANMsg.szText2[0]=0;
+		sprintf(CANMsg.szText2, "Vorhanden BMZ%i", cMyAdr);//SH261209 Adr. hinzu
 
 		//SH261015 suchen inkl. Offsen -> MsgAdd ohne Offset
 		memcpy(&TempMsg, &CANMsg, sizeof(CANMsg));
@@ -1719,7 +1736,7 @@ void SetSammelAbschaltung(uint8_t Zustand)
 		}
 	}
 }
-
+/*SH261210 raus nicht benoetigt
 //***************************************************
 //Funktion:	funktion()
 //			das tue ich
@@ -1736,7 +1753,9 @@ void SetSammelStoerung(uint8_t Zustand)
 		strcpy(CANMsg.szGruppe, "000000SSSAM");
 		strcpy(CANMsg.szMelder, (char *)s_melder_000);
 		strcpy(CANMsg.szText1, "           STÖRUNGEN");
-		strcpy(CANMsg.szText2, "Vorhanden           ");//###BMZ-Nummer hinzu
+		//strcpy(CANMsg.szText2, "Vorhanden           ");//
+		CANMsg.szText2[0]=0;
+		sprintf(CANMsg.szText2, "Vorhanden BMZ%i", cMyAdr);//SH261209 Adr. hinzu
 
 		//SH261015 suchen inkl. Offsen -> MsgAdd ohne Offset
 		memcpy(&TempMsg, &CANMsg, sizeof(CANMsg));
@@ -1760,7 +1779,7 @@ void SetSammelStoerung(uint8_t Zustand)
 		}
 	}
 }
-
+*/
 
 uint32_t  SendPollCan(void)//SH231214 return: sendefehler
 {
@@ -1905,7 +1924,7 @@ uint8_t EventTableOldDurchsuchen(eventFieldOld_t SuchTab)
 {
 	uint8_t i=1;
 
-	//CommTxString(COM1, "\tSuch:");CommTxChar(COM1, SuchTab.cModus);CommTxChar(COM1, SuchTab.szGruppe[10]);CommTxChar(COM1, SuchTab.szMelder[2]);//
+	//CommTxString(COM1, "\tSuch:");CommTxChar(COM1, SuchTab.cModus);CommTxChar(COM1, '_');CommTxString(COM1, &SuchTab.szGruppe[7]);CommTxChar(COM1, '/');CommTxString(COM1, &SuchTab.szMelder[1]);//
 	//CommTxString(COM1,SuchTab.szGruppe);CommTxChar(COM1, '/');CommTxString(COM1,SuchTab.szMelder);
 	//SH261015 IventTable: lokale Meldungen ohne Offset
 	while((EventTable_old[i].Nr != 0) && (i<MAXEVENT))//SH201222 hinzu begrenzung
@@ -1914,20 +1933,20 @@ uint8_t EventTableOldDurchsuchen(eventFieldOld_t SuchTab)
 		//CommTxChar(COM1, '*');
 		if(!strncmp(SuchTab.szGruppe, EventTable_old[i].szGruppe, 11))//Gruppe gleich
 		{
-			//CommTxChar(COM1, 'G');
+			//CommTxString(COM1, ": Gr");//
 			if(!strncmp(SuchTab.szMelder, EventTable_old[i].szMelder, 3))//Melder gleich
 			{
-				//CommTxChar(COM1, 'M');
+				//CommTxString(COM1, " Mel");//
 				if(SuchTab.cModus == EventTable_old[i].cModus)//Modus gleich
 				{
-					//CommTxString(COM1, "gefunden");
+					//CommTxString(COM1, "=gefunden");//
 					return(false);
 				}
 			}
 		}
 		i++;
 	}
-	//CommTxString(COM1, "nicht gefunden");
+	//CommTxString(COM1, "=nicht gefunden");
 	return(true);
 }
 

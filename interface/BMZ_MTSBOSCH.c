@@ -792,13 +792,16 @@ void MsgEapsAdd(unsigned char mycModus) {		//DM230105 Erste Meldung ohne Text vo
 	Format5_2(&Bosch_Meld);//GetLinie5(&Bosch_Meld);
 	//printDbgLevel(DebugBmzIfInfo, "DBG2020 szText1b ",Bosch_Meld.szText1);
 	//u_GetMelder(&Bosch_Meld,3,5);
-	if ((mycModus == SET_STOERUNG) || (mycModus == SET_SYSTEMSTOERUNG)) {
+	if ((mycModus == SET_STOERUNG) || (mycModus == SET_SYSTEMSTOERUNG))
 		strcpy(&Bosch_Meld.szText1[9], get_s_stoerung(LEN_12, BMZSTOERUNG)); //DM240404 Gruppen und Meldernummer fehlten
-	}
-
-	if ((mycModus == SET_ABSCHALTUNG) || (mycModus == SET_SYSTEMABSCHALTUNG)) {
+	else if ((mycModus == SET_ABSCHALTUNG) || (mycModus == SET_SYSTEMABSCHALTUNG))
 		strcpy(&Bosch_Meld.szText1[9], get_s_abschaltung(LEN_12)); //DM240404 Gruppen und Meldernummer fehlten
-	}
+	else if (mycModus == SET_VORALARM)
+		strcpy(&Bosch_Meld.szText1[9], (char *)s_voralarm_12[currentLanguage]);
+	else if (mycModus == SET_ALARM)
+		strcpy(&Bosch_Meld.szText1[9], (char *)s_feuer_12[currentLanguage]);
+	else if (mycModus == SET_REVISION)
+		strcpy(&Bosch_Meld.szText1[9], (char *)s_revision_12[currentLanguage]);
 	//CommTxString(COM1, "\tMsgEapsAdd2:");for(char i=0;i<20;i++)CommTxChar(COM1, Bosch_Meld.szText1[i]);//
 	MsgAdd(Bosch_Meld, sSrcBmz);
 }
@@ -1309,7 +1312,7 @@ void TextUpdate(struct MELDUNG *s)
   	switch (s->cModus & 0x4f)  //auch beim Reset wega ESPA, Drucker und CoKG
   	{
   			case SET_ALARM:
-  							fb20(s->szText1);//erste Zeile vorerst leer
+  							strcpy(&s->szText1[9], (char *)s_feuer_12[currentLanguage]);
   							break;
   			case SET_REVISION:
   							strcpy(&s->szText1[9], (char *)s_revision_12[currentLanguage]);

@@ -572,7 +572,7 @@ void Set_cMyDevice(void)//Geraetetyp an Siemens(MYDEVICE) setzen nach Geraetetyp
 				//case ??: cMyDevice = T_FBFAT; break;//nur FBF-B/C
 				default: cMyDevice = T_FATDE; break;//nur FATs weil ungueltig
 			}
-		UgisDeviceContent=3;cMyDevice = T_FATFBFDE;//VdS Version 06c01: immer als FAT/FBF ###
+		//UgisDeviceContent=3;cMyDevice = T_FATFBFDE;//VdS Version 06c01: immer als FAT/FBF ###
 		InitBMZInfo();//Text bei Debug
 		OldUgisDeviceContent = UgisDeviceContent;//SH261111
 	}

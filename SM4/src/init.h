@@ -31,7 +31,7 @@
 //#define BMZ_Integral			// Hekatron Integral neu 240729
 //#define BMZ_Kentec				// Kentek taktis mit SchranerInterface
 //#define BMZ_NF30xx				// BMZ_Inspire.c -> Notifier NF300/3000
-//#define BMZ_NF40xx				// BMZ_Inspire.c -> NF400 vorbereitet - nicht getestet und noch keine Option in SysconPro zum auswählen)
+//#define BMZ_NF40xx				// BMZ_Inspire.c -> NF400 vorbereitet - nicht getestet und noch keine Option in SysconPro zum ausw�hlen)
 //#define BMZ_NSC 					// NSC Solution F1 / F2
 //#define BMZ_Polon					// Polon Alfa 6000 mit SchranerInterface - bisher nur FBF-C fuer SECURITTECH aber nie fertig umgesetzt
 //#define BMZ_ProfiSYS			// Schraner ProfiSYS = NSC Slution F1
@@ -60,7 +60,7 @@
 //#define DEBUG_DISPLAY								// Flag zum Display-Ausgaben Debuggen (anmachen und SysonPro-Debug gucken)
 //#define VERBOSE_DEBUG_ANZEIGE				// Ausfuehrlichere Debug-Ausgaben fuer Anzeige.
 //#define VERBOSE_DEBUG_FT_SET_LED		// Ausgeben, woher FT_Set_LED aufgerufen wird
-//#define SysconPro_485 								// DM260212 kann bei Bedarf aktiviert werden zusätzliche SysconPro Schnittstelle
+//#define SysconPro_485 								// DM260212 kann bei Bedarf aktiviert werden zus�tzliche SysconPro Schnittstelle
 
 /*Modul-HW*/
 //#define deviceSM4_1a 			//HW-Rev. 1a = 1.Prototyp ohne uUSB bei Modem
@@ -74,17 +74,15 @@
 //#define deviceSIT_WA			//SIT mit Webaccessor-Folie(2LEDs mahr als SIT)
 //#define deviceFAT_FT 			// reines FAT!
 #define deviceFBF_FT 			// reines FBF-D
-//#define deviceFBT_FT      // FAT UND FBF!
+//#define deviceFBT_FT            // FAT UND FBF!
 //#define deviceBWBT_FT			// FAT UND BF an BWA SH2620609 eigenes Geraet
 //#define deviceFBA_FT			// FBA-Frontend
-//#define deviceFBF_FT 			// reines FBF-D
 //#define deviceNETA			//Netaccessor: SM4 ohne FT aber mit mobileF
-//#define deviceNETA				//Netaccessor: SM4 ohne FT aber mit mobileF
 //#define deviceESPA				//ESPA-Modul als Geraet (nur als Slave im UGIS/RedBus -> BMZ-Klemme auch ESPA galv. getrennt)
 //#define deviceBWA						//SM4-RM an BWA(falls diese Zentrale auch als BMA: NSC, DC3500, ...)
 
 //Test
-#define RTraceSM4Activ	 	// UGISBus Trace auf COM7 		Nur zu Test Zwecken
+//#define RTraceSM4Activ	 	// UGISBus Trace auf COM7 		Nur zu Test Zwecken
 //#define RTraceSM3Activ	 	// BMZ Protokoll REDBUS Trace auf COM7 Nur zu Test Zwecken
 
 
@@ -112,14 +110,14 @@
 #if defined(deviceBWA)
 	#if defined(deviceESPA) || defined(deviceFBF_C) || defined(deviceFBA_FT) || defined(deviceFBT_FT)  || defined(device)//das gibts nicht als BWA
 		ERFBF_FT)//das gibts nicht als BWA
-		ERROR diese BWA-Module gibts nicht:
+		/*ERROR diese BWA-Module gibts nicht:
 		*ESPA-Modul=nur als Slave ohne Anpasung:normales fuer BMA/BWA gleich,
 		*FBF-C(Austria), FBA(Schweiz): wenn BWA brauchen kein FBF-C?! Wenn doch gibts abgespecktes??
 		*FBT->BWBT,
 		*FBF-CK:gibts nicht da zu teuer da nur zwei Tasten
 		Module egal ob BMA oder BWA:
 		*FAT=normalses FAT(aber nicht an BMZ wenn UGIS-System!),
-		*SIT/Webacc
+		*SIT/Webacc*/
 	#endif//else: BWBT, SIT und Webacc gleich BMA
 #endif
 #if defined(deviceESPA) && !defined(BMZ_AlterRedBus) && !defined(BMZ_UGIS)
@@ -145,7 +143,7 @@
  * Hertek Expera: EOL, mit etlichen Protokoll-Fehlern...
  * Teletek iRIS: (noch) nur Brandwarn mit SchranerInterfaceProtokoll
  *
- * weitere/andere Geräte: manuell #define deviceBWA
+ * weitere/andere Ger�te: manuell #define deviceBWA
  */
 #endif
 

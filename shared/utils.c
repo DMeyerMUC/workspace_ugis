@@ -72,7 +72,7 @@ const char * const s_devices[] = {
 
 uint8_t UgisDeviceContent;   // DM260409 Enthaelt welche Geraete im UgisBus vorhanden sind. einmalig 10sec nach UGISStart gesetzt bzw. bei Modulstart
 														 // 1 ==> FAT, 2 ==> FBF, 3 ==> FBT
-MELDUNG_T meldung_kein_ft1;
+MELDUNG_T meldung_kein_ft1;//vordefinierte Msg "keine Verb. zu meinem FT" frontend.c
 MELDUNG_T meldung_kein_ft2;
 
 
@@ -359,7 +359,7 @@ TIFStatus GetSetResetIFStatus(enum GET_SET_RESET direction, TIFStatus in_status)
 
 	if (old_status != akt_status) {
 		if ((akt_status & ERR_FT_FAT) && !(old_status & ERR_FT_FAT)) {
-			MsgAdd(meldung_kein_ft1, sSrcDevice);
+			MsgAdd(meldung_kein_ft1, sSrcDevice);//vordefinierte Msg "keine Verb. zu meinem FT"
 		} else if (!(akt_status & ERR_FT_FAT) && (old_status & ERR_FT_FAT)) {
 			MsgDelete(meldung_kein_ft1, sSrcDevice);
 		}
