@@ -50,7 +50,14 @@ extern value_t getWeakDrahtbruchStoerungVoltage(bool is_24V, value_t mean_master
 
 extern bool GetSetIsVdSSpannungsueberwachung(enum GET_SET_RESET direction, bool set);
 
-extern void startDrahtbruchcheck();
+/* Freigabe fuer Master 1 / Slave 2, einschliesslich Konfigurationswechsel. */
+void requestDrahtbruchcheck(uint8_t device);
+void receiveDrahtbruchConfig(uint8_t device, char enabled);
+void sendDrahtbruchConfig(void);
+void applyDrahtbruchConfig(void);
+bool isDrahtbruchConfigured(void);
+extern void resetDrahtbruchDevice(uint8_t device);
+void AbortDrahtbruchcheck(bool keep_channel1_off, bool keep_channel2_off);
 
 bool setupVoltageMeasuring();									/** Spannungsmessung aufsetzen */
 
@@ -74,6 +81,9 @@ void addSchleichenderDrahtbruchValue(bool is_channel1, uint8_t source, uint8_t u
  * \param is_haken_from_master kommt die Info vom Master?
  */
 void setVdSSpannungsueberwachung(char status, bool is_haken_from_master);
+
+/** Liefert true, wenn gerade ein Ausgang fuer die Drahtbruchmessung abgeschaltet ist. */
+bool isDrahtbruchcheckChannelOff(void);
 
 extern void checkSVER(void);//SH240613 zumindest 2x irgendeine Spannung da
 

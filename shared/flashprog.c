@@ -202,7 +202,8 @@ void InitFbfFlashState(void)
 		if (record.fbfCrc == FbfFlashCrc(&record.fbf)
 				&& !(record.fbf.latched & ~FBF_LATCH_MASK)) {
 			RestoreFbfMasterState(&record.fbf);
-			printDbgLevelHex(DebugInternalInfo, "FBF LiveState LED-Maske", record.fbf.ledValid, 8);
+			printDbgLevelHex(DebugInternalInfo, "FBF LiveState LED-Maske", record.fbf.ledValid);
+			printDbgHex("TRC1200 InitFbfFlashState FBF LiveState LED-Maske", record.fbf.ledValid);
 		} else {
 			printDbgLevel(DebugError, "FBF LiveState", "Flash-Datensatz ungueltig");
 		}

@@ -253,7 +253,7 @@ bool setupValues(measured_values_t *values, entity_t entity) {
 	if (values->values == NULL)
 		return false;
 
-	memset(values->values, 0, sizeof(values->values));
+	memset(values->values, 0, values->num_values * sizeof(value_t));
 
 	return true;
 }

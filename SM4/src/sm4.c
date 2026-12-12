@@ -39,6 +39,7 @@
 #include "bluetooth.h"
 #include "display.h"
 #include "hardware.h"
+#include "long_reset.h"
 
 //Modul
 #include "frontend.h"

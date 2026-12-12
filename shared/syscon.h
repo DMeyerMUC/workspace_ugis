@@ -276,6 +276,8 @@ extern uint8_t devRelease;						// Release Nummer der Firmware aus devRel[3]
 extern void verifyProgrammcode();	// DM250410 Programm Code auf Integritaet pruefen
 extern void Cmd2Device(uint8_t mySubCmd);		// DM230831 Command to execute on the device
 extern void RebootDevice(void);
+/* Neustart mit vorheriger, einmaliger Ruecksetzung der erweiterten Einstellungen. */
+extern void RebootDeviceWithExtendedReset(void);
 extern void ProcessSyscon(void);
 extern void ProcessBlue2Syscon(void);
 extern void ProcessComSrvSyscon(void);

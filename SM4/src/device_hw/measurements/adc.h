@@ -34,7 +34,7 @@ extern bool printIfAdcError(adc_err_t err);
 /* prototypes for public functions ------------------------------------------*/
 
 void AdcInit(void);
-adc_err_t AdcRead(adc_reg_t AdcChannel, uint16_t *AdcValue);
+bool AdcIsReady(void);
 
 
 #endif /* ADC_H_ */

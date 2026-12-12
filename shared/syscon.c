@@ -43,6 +43,8 @@
 //device_hw
 #include "hardware.h"
 #include "display.h"
+#include "long_reset.h"
+#include "measurements/input_voltage.h"
 #include "bluetooth.h"
 
 #ifndef deviceFAT6
@@ -450,7 +452,9 @@ void activateFastStart() {
 	writeprogData();																// Zaehler im FLASH speichern
 }
 
-void RebootDevice(void) {
+static void RebootDeviceInternal(bool resetExtendedSettings) {
+	if (resetExtendedSettings)
+		ResetExtendedSettings();
 #ifndef deviceFAT6
 	if (FbfIsUgisMaster())
 		ProcessMemLiveState();
@@ -461,6 +465,14 @@ void RebootDevice(void) {
 	SYSTEM.PRCR.WORD = 0xA503u;			// Protection off
 	SYSTEM.SWRR = 0xA501; 					// Reset Board
 	SYSTEM.PRCR.WORD = 0xA500u; 		// Protection on
+}
+
+void RebootDevice(void) {
+	RebootDeviceInternal(false);
+}
+
+void RebootDeviceWithExtendedReset(void) {
+	RebootDeviceInternal(true);
 }
 
 void Cmd2Device(uint8_t mySubCmd) {			// DM230831 Command to execute on the device
@@ -2402,6 +2414,8 @@ void auswertSysconData(uint8_t ifIdx)		//ifIdx  Interface Index 0 ==> SysconPro 
   	memcpy(hbuf, &SysconDataArr[ifIdx].st_text[3],ROM_PROGRAM_SIZE);
   	WriteVect(hbuf);
 		activateFastStart();
+		// SysconPro-Update: vor dem Ueberschreiben des Programmflashs zuruecksetzen.
+		ResetExtendedSettings();
 		R_Firmware_Open();    // Kopieren der Firmware vom Zwischenspeicher in der Programmspeicher
 		//printDbgCom(COM7, "DBG1222 ERROR Nach Firmware Flashen ", "*****");  // Darf nicht kommen da vorher ein REBOOT statfindet
   }
@@ -2589,7 +2603,7 @@ void auswertSysconData(uint8_t ifIdx)		//ifIdx  Interface Index 0 ==> SysconPro 
  	  dbg2Display("RD012 Reboot","Device",devNumber);
  	  printDbgLevelHex(DebugAlways, "DBG9900 Reboot Device",devNumber);
 		if ((devNumber == 0) || (devNumber == cMyAdr)) {  // Eigenes Geraet
-	  	RebootDevice();
+	  	RebootDeviceWithExtendedReset();
 	 		return;
 		}
 
@@ -3394,6 +3408,7 @@ void InitDevice(void)	{				// Geraet Initialisieren
 	SetLedAllOff();//SH251203
 	ResetCounterMeldungen();//alles auf ungueltige Werte -> neu zaehlen und LEDs aendern SH251203
 	InitUGISBus();						// UGISBus Schnittstelle immer initialisieren: wenn inaktiv: ...return
+	applyDrahtbruchConfig();		// Freigabe nach wirksamer Konfigurationsuebernahme aktualisieren.
 
 	m_TimerBF_LedAkustikAb = SetTimer(2000, onTimerBF_LedAkustikAb);									// Brandwarn Taste AkustikAb leuchtet nur 2sec als Bestaetigung SH231212
 	StoppTimer(m_TimerBF_LedAkustikAb);

@@ -843,6 +843,8 @@ void InitHardware() {					//DM240906 Version, GeraeteID, ...  szDeviceId
  	if (HardwareRevision > V1C)//
  		setupVoltageMeasuring();
 #ifdef UBoutAsOutput//
+		if (!WriteOutputStartMarkers(0))
+			printDbgLevel(DebugError, "Ausgangsmarker", "UBoutAsOutput: Loeschen fehlgeschlagen");
 		InitBmzAnUa();
 #else
 	#if !defined(deviceSIT_WA) && !defined(deviceSIT_FT)//Webacc Modem an Ausgang	auch als Slave SH251205 auch SIT: wenn vieele SITs gelegentlich neu einspeisen
@@ -850,8 +852,16 @@ void InitHardware() {					//DM240906 Version, GeraeteID, ...  szDeviceId
 		//Hier scheint nicht der erwartete Wert aus der Variable gelesen zu werden
 		//if(cMyAdr == 1 && (deviceConfig->cDevIf & 0x02)) //SH240718 nur als Master mit Slaves: InitUGISbus muss vorher!
 		if(cMyAdr == 1 && sysconpro_config.UGISBusAktiv()) //SH260407 bereinigt
+	#else
+		if (true)
 	#endif
 			setupCurrentMeasuring();
+		else {
+			setOutput1(OFF);
+			setOutput2(OFF);
+			if (!WriteOutputStartMarkers(0))
+				printDbgLevel(DebugError, "Ausgangsmarker", "Ausgaenge nicht vorgesehen: Loeschen fehlgeschlagen");
+		}
 	//#else: UBout bleiben aus
 #endif
 	setupClimateMeasuring();
@@ -890,15 +900,16 @@ void ProcessCurrentMonitoring(uint32_t k) {       // Leitungsueberwachung
 		return;
 
 #ifndef UBoutAsOutput//#if !defined(BMZ_Protec) && !defined(BMZ_CTec)	//SH240318 bei Protec/C-TEC UBout missbraucht
-	if (k % 2 == 0)//jede 2.while(1)
-#if !defined(deviceSIT_WA) && !defined(deviceSIT_FT)//Webacc Modem an Ausgang	auch als Slave SH251205 auch SIT: wenn vieele SITs gelegentlich neu einspeisen
-		// MS240726 ACHTUNG: if (devOperatingMode == opMaster) funktioniert nicht. Keine Ahnung warum.
-		//Hier scheint nicht der erwartete Wert aus der Variable gelesen zu werden
-		//if(cMyAdr == 1 && (deviceConfig->cDevIf & 0x02))//nur wenn Master mit Slaves oder Webacc mit Schaltkontakten? TODO
-		if(cMyAdr == 1 && sysconpro_config.UGISBusAktiv()) //SH260407 bereinigt
-#endif																							//Master im UGIS Bus mit Slaves oder
-																										//WEBAccessor Hier wird die Stromversorgung des Modems geprueft
+	if (k % 2 == 0) {
+#if !defined(deviceSIT_WA) && !defined(deviceSIT_FT)
+		if(cMyAdr == 1 && sysconpro_config.UGISBusAktiv()) { //SH260407 bereinigt
+#else
+		if (true) {
+#endif
+			processOutputStartup();
 			checkOutputCurrentsAndResetIfNecessary();
+		}
+	}
 //#else: UBout bleiben aus - nicht messen
 // UBout Spannung kann bei Version V1C nicht gemessen werden -> alle 2s checkSVER
 	if (HardwareRevision > V1C)		checkInputVoltages();

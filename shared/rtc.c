@@ -14,7 +14,7 @@
 #include <stdio.h>
 
 #include "init.h"
-
+#include "long_reset.h"
 //device_hw
 #include "display.h"
 #include "seriell.h"
@@ -202,6 +202,21 @@ bool check_valid_rtc_time (tm_t * p_time)
     return true;
 }
 
+/* Alle Uhrzeitkorrekturen entwerten den bisherigen Langreset-Zeitstempel.
+ * Der sekundenweise Leser darf weder eine laufende RTC-Lesung noch das Stellen
+ * der RTC unterbrechen: beide verwenden das RTC-Uebertragsflag.
+ */
+static rtc_err_t SetCurrentRtcTime(tm_t *time)
+{
+	rtc_err_t result;
+	uint8_t periodic_enabled = IEN(RTC, PRD);
+	IEN(RTC, PRD) = 0;
+	InvalidateLongResetTimestamp();
+	result = R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, time);
+	IEN(RTC, PRD) = periodic_enabled;
+	return result;
+}
+
 void rtc_callback(void *p_args)
 {
 	rtc_cb_evt_t event;
@@ -211,6 +226,7 @@ void rtc_callback(void *p_args)
 	if(event == RTC_EVT_PERIODIC)				// Time lesen / ausgeben
 	{
 #ifndef deviceFAT6
+		SaveLongResetTimestamp();
 		for (int i = 0; i < sizeof(ft.devices_seconds_up) / sizeof(ft.devices_seconds_up[i]); i++) {
 			ft.devices_seconds_up[i]++;
 		}
@@ -226,7 +242,7 @@ void CheckRtcTime(void) {
 	if (b == false) {
   	printDbgLevel(DebugError, "DBG8405 CheckRtcTime Set RTC time ", "01.01.2020 00:00:00");
 		TimeStr2Dt(&init_time, "01.01.2020 00:00:00");									// gueltige Uhr setzen
-		err_rtc = R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, &init_time);
+		err_rtc = SetCurrentRtcTime(&init_time);
 	}
 }
 
@@ -249,7 +265,14 @@ void InitRtc(void)														// Init & Start RTC
 
 void ReadTimeRTC(void)								// Read Current Time -> szRtcTime[]
 {
+#ifndef deviceFAT6
+	uint8_t periodic_enabled = IEN(RTC, PRD);
+	IEN(RTC, PRD) = 0;
+#endif
 	err_rtc = R_RTC_Read(&current_time, NULL);
+#ifndef deviceFAT6
+	IEN(RTC, PRD) = periodic_enabled;
+#endif
 
 	static bool CorrectTime = false;
 
@@ -270,7 +293,7 @@ void ReadTimeRTC(void)								// Read Current Time -> szRtcTime[]
 			tmUnix_t unix_time = GetUxTimeFromDt(&current_time);
 			unix_time -= (60 * 60); // Eine Stunde abziehen
 			GetDtFromUxTime(&unix_time, &current_time);
-			R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, &current_time);
+			SetCurrentRtcTime(&current_time);
 
 		// Jetzt Sommerzeit -> eine Stunde addieren und wieder schreiben
 		} else if (!was_summertime && is_summertime(&current_time)) {
@@ -278,7 +301,7 @@ void ReadTimeRTC(void)								// Read Current Time -> szRtcTime[]
 			tmUnix_t unix_time = GetUxTimeFromDt(&current_time);
 			unix_time += (60 * 60); // Eine Stunde addieren
 			GetDtFromUxTime(&unix_time, &current_time);
-			R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, &current_time);
+			SetCurrentRtcTime(&current_time);
 		}
 	}
 
@@ -292,7 +315,7 @@ void ReadTimeRTC(void)								// Read Current Time -> szRtcTime[]
 			if(CorrectTime)//nur einmalig
 			{
 				current_time.tm_sec -=5; //-5sec alle 2Tage SH240206 -6sec
-				err_rtc = R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, &current_time);
+				err_rtc = SetCurrentRtcTime(&current_time);
 				if( (true == optUGISBusActive) && (cMyAdr==1) )//wenn ich Master
 					Time2UGISBus(&current_time);										//akt. Uhrzeit ueber UGISBUS verteilen SH260723
 				CorrectTime=false; //nur einmalig
@@ -395,7 +418,7 @@ void Time2UGISBus( tm_t *myTimeStamp) {
 void SetTimeRtcTest(void)
 {
 	TimeStr2Dt(&init_time, "10.09.2018 13:35:00");	// Time in init_time
-	err_rtc = R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, &init_time);
+	err_rtc = SetCurrentRtcTime(&init_time);
 }
 
 void SetTimeFromSyscon(uint8_t time[6])        // 6 Bytes  Jahr, Monat, Tag, Std, Min, Sek   23 07 27 14 50 00   2023.07.27 14:50.00
@@ -418,9 +441,9 @@ void SetTimeFromSyscon(uint8_t time[6])        // 6 Bytes  Jahr, Monat, Tag, Std
 	// Es ist moeglich, dass beim Setzen der Zeit durch Syscon von Winterzeit nach Sommerzeit oder andersrum gewechselt wird
 	// (falls vorher keine vernuenftige Zeit eingestellt war). Um eine Korrektur in diesem Fall zu vermeiden
 	// (Syscon-Zeit ist schon korrigiert), die Zeit zweimal setzen. Somit wird beim zweiten Mal sicher keine Korrektur vorgenommen.
-	R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, &init_time);
+	SetCurrentRtcTime(&init_time);
 	ReadTimeRTC();
-	R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, &init_time);
+	SetCurrentRtcTime(&init_time);
 	ReadTimeRTC();
 	tmUnix_t unix_time = GetUxTimeFromDt(&current_time);
 #ifndef deviceFAT6
@@ -446,9 +469,9 @@ void SetTimeFromBMZ(tmUnix_t ux_timestamp) {
 		// Es ist moeglich, dass beim Setzen der Zeit durch die BMZ von Winterzeit nach Sommerzeit oder andersrum gewechselt wird
 		// (falls vorher keine vernuenftige Zeit eingestellt war). Um eine Korrektur in diesem Fall zu vermeiden
 		// (BMZ-Zeit ist schon korrigiert), die Zeit zweimal setzen. Somit wird beim zweiten Mal sicher keine Korrektur vorgenommen.
-		R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, (void *)&dtTimestamp);	// rtc Uhr im Geraet setzen
+		SetCurrentRtcTime(&dtTimestamp);	// rtc Uhr im Geraet setzen
 		ReadTimeRTC();
-		R_RTC_Control(RTC_CMD_SET_CURRENT_TIME, (void *)&dtTimestamp);
+		SetCurrentRtcTime(&dtTimestamp);
 		ReadTimeRTC();
 	} else {
 		printDbgLevel(DebugBmzIfInfo, "DBG8010 Uhrzeit ", "durch BMZ nicht gesetzt, da nicht gewuenscht");

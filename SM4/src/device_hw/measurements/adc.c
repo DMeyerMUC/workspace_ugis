@@ -17,12 +17,42 @@
 #include "utils.h"
 #include "output_current.h"
 #include "init.h"
+#include "timer.h"
 
 
 
 
 /* private variables --------------------------------------------------------*/
-bool AdcIsOpen = false;
+volatile bool AdcIsOpen = false;
+
+#ifndef UBoutAsOutput
+// Ein Scan alle 5 ms, abwechselnd je Ausgang: nominal 100 Stromwerte/s je Ausgang.
+static const uint32_t ADC_SCAN_INTERVAL_MS = 5;
+static const uint8_t ADC_SAMPLE_STATE_COUNT = 156;
+
+static timer_t m_TimerAdcScan = INIT_TIMER;
+
+static void adc_scan_callback(void *args) {
+	adc_cb_args_t *cb_args = (adc_cb_args_t *)args;
+	if (!AdcIsOpen || cb_args->event != ADC_EVT_SCAN_COMPLETE)
+		return;
+
+	adc_current_callback(args);
+	// Erst nach der Auswertung und dem Kanalwechsel den Abstand neu beginnen.
+	ReStartTimer(m_TimerAdcScan);
+}
+
+static void onTimerAdcScan(void) {
+	// Bis zum Abschlussinterrupt keinen weiteren Scan starten, auch bei Verzug.
+	StoppTimer(m_TimerAdcScan);
+	if (!AdcIsOpen)
+		return;
+
+	prepareCurrentMeasurement();
+	if (R_ADC_Control(0, ADC_CMD_SCAN_NOW, NULL) != ADC_SUCCESS)
+		ReStartTimer(m_TimerAdcScan);
+}
+#endif
 
 
 
@@ -87,9 +117,15 @@ void AdcInit(void)
 
   if (AdcIsOpen)
   {
-    R_ADC_Close(0);
     AdcIsOpen = false;
+    R_ADC_Close(0);
   }
+#ifndef UBoutAsOutput
+  if (m_TimerAdcScan != INIT_TIMER) {
+	StoppTimer(m_TimerAdcScan);
+	KillTimer(&m_TimerAdcScan);
+  }
+#endif
 
 #ifdef UBoutAsOutput//SH240806
   /* Open ADC for software trigger, single scan of one channel, and polling */
@@ -107,7 +143,7 @@ void AdcInit(void)
      AdcIsOpen = true;
      /* Specify and enable channel */
      ch_cfg.chan_mask = ADC_MASK_CH0 | ADC_MASK_CH12 | ADC_MASK_CH13;
-     ch_cfg.add_mask = 0;
+     ch_cfg.add_mask = ADC_MASK_CH12 | ADC_MASK_CH13;
      if (R_ADC_Control(0, ADC_CMD_ENABLE_CHANS, &ch_cfg) != ADC_SUCCESS)
      {
  			return;
@@ -123,91 +159,88 @@ void AdcInit(void)
    R_BSP_SoftwareDelay(5, BSP_DELAY_MILLISECS);    // Wait 5ms
 #else
   adc_err_t Error;
-  /* Open ADC for software trigger, continuous scan of multiple channels, and interrupts */
-  adc_cfg.add_cnt    = ADC_ADD_OFF;										// immer nur ein Messwert
+  // Mindestens ein voller Millisekundentakt zum Einschwingen nach Kanalwechsel.
+  if (ADC_SCAN_INTERVAL_MS < 2) {
+	printDbgLevel(DebugError, "ADC Fehler", "Messintervall < 2 ms");
+	return;
+  }
+  // Zeitgesteuerte Einzeldurchlaeufe mit Abschlussinterrupt.
+  adc_cfg.add_cnt    = ADC_ADD_FOUR_SAMPLES;										// Eingangsspannungen vierfach aufaddieren
   adc_cfg.alignment  = ADC_ALIGN_RIGHT;
-  adc_cfg.clearing   = ADC_CLEAR_AFTER_READ_ON;
+  // Mehrfaches Lesen zwischen zwei Scans darf keine falschen Nullwerte liefern.
+  adc_cfg.clearing   = ADC_CLEAR_AFTER_READ_OFF;
   adc_cfg.conv_speed = ADC_CONVERT_SPEED_PCLK_DIV8;
   adc_cfg.trigger    = ADC_TRIG_SOFTWARE;
   adc_cfg.priority   = 15;                        // high priority
 
-  // Nur Ausgangsstrom kontinuierlich messen
-  if ((Error = R_ADC_Open(0, ADC_MODE_CONT_MULTI_CH, &adc_cfg, &adc_current_callback)) != ADC_SUCCESS)
+  // Ausgangsstrom und beide Eingangsspannungen gemeinsam erfassen.
+  if ((Error = R_ADC_Open(0, ADC_MODE_SS_MULTI_CH, &adc_cfg, &adc_scan_callback)) != ADC_SUCCESS)
   {
-  	if (printIfAdcError(Error))
-  		return;
+	printIfAdcError(Error);
+	return;
   }
 
- AdcIsOpen = true;
 	/* Specify and enable channel */
 	ch_cfg.chan_mask = ADC_MASK_CH0 | ADC_MASK_CH12 | ADC_MASK_CH13;
-	ch_cfg.add_mask = 0;//ADC_MASK_CH0;
+	ch_cfg.add_mask = ADC_MASK_CH12 | ADC_MASK_CH13;
 
 	// Kanal setzen und Interrupt aktivieren
 	if ((Error = R_ADC_Control(0, ADC_CMD_ENABLE_CHANS, &ch_cfg)) != ADC_SUCCESS) {
-		if (printIfAdcError(Error))
-			return;
+		printIfAdcError(Error);
+		goto adc_init_failed;
 	}
 
 	// laengere Abtastzeit
 	adc_time_t num_samples;
-	num_samples.num_states = 80;
+	num_samples.num_states = ADC_SAMPLE_STATE_COUNT;
 	num_samples.reg_id = ADC_SST_CH0_TO_20;			// alle Kanaele (zwischen 0 und 20)
 	if ((Error = R_ADC_Control(0, ADC_CMD_SET_SAMPLE_STATE_CNT, &num_samples)) != ADC_SUCCESS) {
-		if (printIfAdcError(Error))
-			return;
+		printIfAdcError(Error);
+		goto adc_init_failed;
 	}
 
-	// Messungen starten
-	if ((Error = R_ADC_Control(0, ADC_CMD_SCAN_NOW, NULL)) != ADC_SUCCESS) {
-		if (printIfAdcError(Error))
-			return;
+	// SetTimer startet sofort; bis zur fertigen Initialisierung bleibt AdcIsOpen false.
+	m_TimerAdcScan = SetTimer(ADC_SCAN_INTERVAL_MS, onTimerAdcScan);
+	if (m_TimerAdcScan == INIT_TIMER || m_TimerAdcScan >= TIMER_MAX) {
+		m_TimerAdcScan = INIT_TIMER;
+		printDbgLevel(DebugError, "ADC Fehler", "Kein freier Messtimer");
+		goto adc_init_failed;
 	}
+	StoppTimer(m_TimerAdcScan);
+	AdcIsOpen = true;
+
+	// Anfangsauswahl nur hier setzen; danach wechselt allein der Abschlussinterrupt.
+	R_GPIO_PinWrite(OUTPUT_DSEL, READ_CHANNEL_1);
+
+	// Ersten Scan sofort starten; der Abschlussinterrupt startet den Messtimer.
+	prepareCurrentMeasurement();
+	if ((Error = R_ADC_Control(0, ADC_CMD_SCAN_NOW, NULL)) != ADC_SUCCESS) {
+		printIfAdcError(Error);
+		goto adc_init_failed;
+	}
+
+	// Die Eingangsspannungen muessen beim folgenden Hardware-Setup bereits vorliegen.
+	// Bei 156 Abtasttakten braucht der erste Scan mehr als 100 us.
+	R_BSP_SoftwareDelay(200, BSP_DELAY_MICROSECS);
 
 	printDbgLevel(DebugAlways, "DBG1607 ADC            ", "initialisiert");
+	return;
+
+adc_init_failed:
+	AdcIsOpen = false;
+	R_ADC_Close(0);
+	if (m_TimerAdcScan != INIT_TIMER) {
+		StoppTimer(m_TimerAdcScan);
+		KillTimer(&m_TimerAdcScan);
+	}
 
 #endif
 
 
 }
 
-//****************************************************************************
-/* @brief : ADC-Wert aus Channel lesen
- * @param : none
- * @retval: none
-******************************************************************************/
-adc_err_t AdcRead(adc_reg_t AdcChannel, uint16_t *AdcValue)
-{
-  adc_err_t Error;
-
-  if (AdcIsOpen == false)
-  {
-		Error = ADC_ERR_NOT_OPEN;
-		return Error;
-  }
-
-  *AdcValue = 0;
-
-  // is scan done ?
-  Error = R_ADC_Control(0, ADC_CMD_CHECK_SCAN_DONE, NULL);
-  if (Error != ADC_ERR_SCAN_NOT_DONE)
-  {
-    /* read result */
-    Error = R_ADC_Read(0, AdcChannel, AdcValue);
-    if (Error != ADC_SUCCESS)
-			return Error;
-    else  // if success start next conversion
-    {
-      /* cause software trigger */
-      Error = R_ADC_Control(0, ADC_CMD_SCAN_NOW, NULL);
-      if (Error != ADC_SUCCESS)
-				return Error;
-    }
-    // delay is necessary
-    R_BSP_SoftwareDelay(40, BSP_DELAY_MICROSECS);    // Wait 40us
-
-  }
-
-  return(Error);
+// Nur nach erfolgreichem ADC-Setup und (bei Stromueberwachung) Timeranlage bereit.
+bool AdcIsReady(void) {
+	return AdcIsOpen;
 }
 

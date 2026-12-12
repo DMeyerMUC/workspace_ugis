@@ -24,13 +24,9 @@ extern struct too_high_adc_val {
 } too_high_adc_val;
 
 
-// nach OVER_CURRENT_TIMEOUT ms zu hohem Ausgangsstrom wird Störung erstellt
-#define OVER_CURRENT_TIMEOUT (1000 * 30)
-// nach RETRY_CURRENT_OUTPUT_DELAY ms wird der Ausgang wieder eingeschaltet und
-// eine weitere Messung versucht, wenn der Ausgangsstrom vorher zu hoch war
-#define RETRY_CURRENT_OUTPUT_DELAY (1 * 1000)
 
 bool setupCurrentMeasuring();
+void processOutputStartup(void);
 
 // gibt den Durschnschnittswert des Stroms in mA zurueck
 value_t getMeanCurrent1();
@@ -47,6 +43,8 @@ extern bool getOutput1();
 extern bool getOutput2();
 
 
+// Vor jedem ADC-Start den Schaltzustand des gewaehlten Messkanals erfassen.
+extern void prepareCurrentMeasurement(void);
 extern void adc_current_callback(void *args);
 
 /** Gibt zurueck ob ein Ueberstrom da sein koennte -> genutzt, um ggf. VdS-Spannungsmessung auszusetzen */

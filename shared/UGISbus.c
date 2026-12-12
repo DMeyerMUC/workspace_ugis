@@ -194,7 +194,7 @@ int8_t Adr_StatusPrevious = -1;
 
 
 uint8_t m_TimerReboot = 0;
-static volatile bool ugisRebootPending;
+static volatile bool ugisRebootPending;  //// Nicht im Interrupt Rebooten
 uint8_t SendDelayTime = 8;     //  80 ms Delay Time after receiving data before send DM230908
 
 typedef enum {
